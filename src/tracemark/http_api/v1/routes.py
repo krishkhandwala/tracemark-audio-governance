@@ -1,6 +1,3 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, UploadFile, File, Request
-from tracemark.domain.contracts import ModelStatus, VerificationResult, VerificationStatus
 """Versioned HTTP API routes (/v1)."""
 from __future__ import annotations
 
@@ -45,7 +42,6 @@ def health():
 
 @router.get("/model", response_model=ModelStatus)
 def model_status(request: Request):
-    configured = request.app.state.model_configured
     engine = request.app.state.engine
     if engine.is_ready:
         return ModelStatus(
@@ -56,10 +52,6 @@ def model_status(request: Request):
             message=f"Engine '{engine.engine_name}' ({engine.model_version}) is active for development and pilot workflows.",
         )
     return ModelStatus(
-        loaded=configured,
-        model_version="unregistered" if configured else None,
-        message="A model is configured but not yet certified for production." if configured
-        else "No trained and evaluated model is configured. Watermark operations are disabled.",
         loaded=False,
         engine="unconfigured",
         model_version=None,
@@ -149,17 +141,13 @@ async def embed_watermark(
 @router.post("/verify", response_model=VerificationResult)
 async def verify_audio(request: Request, audio: UploadFile = File(...)):
     settings = request.app.state.settings
-    if audio.content_type not in {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp4", "audio/ogg", "application/octet-stream"}:
     if audio.content_type not in ALLOWED_AUDIO_TYPES:
         raise HTTPException(status_code=415, detail="Unsupported audio content type")
     content = await audio.read(settings.max_upload_bytes + 1)
     if len(content) > settings.max_upload_bytes:
         raise HTTPException(status_code=413, detail="Audio exceeds configured upload limit")
-    if not request.app.state.model_configured:
     if not request.app.state.engine.is_ready:
         raise HTTPException(status_code=503, detail="Watermark detector is not configured; verification is unavailable")
-    # Deliberately fail closed until a validated detector + provenance resolver is wired in.
-    raise HTTPException(status_code=501, detail="Detector adapter is not yet registered")
     try:
         return _service(request).verify_audio(content)
     except Exception as exc:
