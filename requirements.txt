@@ -11,3 +11,5 @@ pytest>=8
 
 pydantic-settings>=2.2
 python-multipart>=0.0.9
+audioseal>=0.2.1
+reedsolo>=1.7

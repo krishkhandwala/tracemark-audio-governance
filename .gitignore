@@ -11,3 +11,4 @@ checkpoints/*.pt
 *.wav
 *.json
 !configs/*.json
+third_party/

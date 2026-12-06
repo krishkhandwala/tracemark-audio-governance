@@ -28,6 +28,9 @@ def _build_engine(settings: Settings) -> WatermarkEngine:
     mode = (settings.watermark_engine or "unconfigured").lower()
     if mode == "dsp":
         return SpreadSpectrumWatermarkEngine()
+    if mode == "audioseal":
+        from tracemark.infrastructure.ml.audioseal_engine import AudioSealWatermarkEngine
+        return AudioSealWatermarkEngine()
     if mode == "pytorch" or settings.model_checkpoint:
         from tracemark.infrastructure.ml.pytorch_engine import PyTorchWatermarkEngine
         if settings.model_checkpoint:
