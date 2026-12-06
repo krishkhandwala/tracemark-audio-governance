@@ -1,0 +1,13 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/raw/**
+data/processed/**
+data/objects/**
+data/*.db
+checkpoints/*.pt
+*.wav
+*.json
+!configs/*.json

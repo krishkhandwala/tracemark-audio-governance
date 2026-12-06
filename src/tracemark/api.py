@@ -1,0 +1,76 @@
+"""FastAPI composition root for the TraceMark modular monolith."""
+from __future__ import annotations
+
+from pathlib import Path
+from fastapi import FastAPI
+from tracemark.core.config import get_settings
+from fastapi.responses import HTMLResponse
+
+from tracemark.application.ports import WatermarkEngine
+from tracemark.application.services import TraceMarkService
+from tracemark.core.config import Settings, get_settings
+from tracemark.http_api.v1.routes import router as v1_router
+from tracemark.infrastructure.ml.dsp_engine import SpreadSpectrumWatermarkEngine
+from tracemark.infrastructure.ml.placeholder import UnconfiguredWatermarkEngine
+from tracemark.infrastructure.persistence.sqlite_repo import SQLiteProvenanceRepository
+from tracemark.infrastructure.storage.local import LocalObjectStore
+
+DASHBOARD_HTML = Path(__file__).parent / "web" / "dashboard.html"
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title=settings.app_name, version=settings.app_version)
+    app.state.settings = settings
+    app.state.model_configured = bool(settings.model_checkpoint)
+    app.include_router(v1_router, prefix=settings.api_v1_prefix)
+
+def _build_engine(settings: Settings) -> WatermarkEngine:
+    mode = (settings.watermark_engine or "unconfigured").lower()
+    if mode == "dsp":
+        return SpreadSpectrumWatermarkEngine()
+    if mode == "pytorch" or settings.model_checkpoint:
+        from tracemark.infrastructure.ml.pytorch_engine import PyTorchWatermarkEngine
+        if settings.model_checkpoint:
+            return PyTorchWatermarkEngine(settings.model_checkpoint)
+    return UnconfiguredWatermarkEngine()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or get_settings()
+    engine = _build_engine(cfg)
+    repo = SQLiteProvenanceRepository(cfg.database_path)
+    store = LocalObjectStore(cfg.storage_root)
+    service = TraceMarkService(engine=engine, repo=repo, store=store, api_prefix=cfg.api_v1_prefix)
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version=cfg.app_version,
+        description="TraceMark — Audio Provenance & Cryptographic Watermarking Platform",
+    )
+    app.state.settings = cfg
+    app.state.engine = engine
+    app.state.model_configured = engine.is_ready
+    app.state.service = service
+
+    app.include_router(v1_router, prefix=cfg.api_v1_prefix)
+
+    @app.get("/")
+    def root():
+        return {"name": settings.app_name, "version": settings.app_version, "docs": "/docs"}
+        return {
+            "name": cfg.app_name,
+            "version": cfg.app_version,
+            "dashboard": "/dashboard",
+            "docs": "/docs",
+        }
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard():
+        if DASHBOARD_HTML.exists():
+            return HTMLResponse(DASHBOARD_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse("<h1>TraceMark Dashboard</h1><p>Dashboard template not found.</p>")
+
+    return app
+
+
+app = create_app()

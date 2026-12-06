@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8001:8000"
+    environment:
+      - TRACEMARK_WATERMARK_ENGINE=dsp
+      - TRACEMARK_STORAGE_ROOT=/data/objects
+      - TRACEMARK_DATABASE_PATH=/data/tracemark.db
+    volumes:
+      - tracemark_data:/data
+
+volumes:
+  tracemark_data:
