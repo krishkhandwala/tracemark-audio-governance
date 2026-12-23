@@ -43,30 +43,37 @@ class DifferentiableChannel(nn.Module):
         padded = F.pad(x, (rir_len - 1, 0))
         return F.conv1d(padded, kernel)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, difficulty: float = 1.0) -> torch.Tensor:
+        """Apply differentiable distortions scaled by curriculum `difficulty` in [0, 1]."""
+        d = max(0.0, min(1.0, float(difficulty)))
         y = x
         # 1. Random gain
         if torch.rand(()) < 0.8:
-            gain = torch.empty((x.shape[0], 1, 1), device=x.device, dtype=x.dtype).uniform_(0.5, 1.3)
+            gain = torch.empty((x.shape[0], 1, 1), device=x.device, dtype=x.dtype).uniform_(
+                1.0 - 0.5 * d, 1.0 + 0.3 * d
+            )
             y = y * gain
         # 2. Additive noise
         if torch.rand(()) < 0.8:
-            noise_std = torch.empty((x.shape[0], 1, 1), device=x.device, dtype=x.dtype).uniform_(0.0005, 0.012)
+            noise_std = torch.empty((x.shape[0], 1, 1), device=x.device, dtype=x.dtype).uniform_(
+                0.0002, 0.002 + 0.010 * d
+            )
             y = y + torch.randn_like(y) * noise_std
-        # 3. Differentiable low-pass filter (telephony / lossy codec band-limiting)
-        if torch.rand(()) < 0.5:
+        # 3. Differentiable low-pass filter (enabled as difficulty ramps up)
+        if d >= 0.3 and torch.rand(()) < 0.5 * d:
             cutoff = float(torch.empty(()).uniform_(3000.0, 7000.0))
             y = self._lowpass(y, cutoff)
         # 4. Synthetic room reverberation
-        if torch.rand(()) < 0.35:
+        if d >= 0.4 and torch.rand(()) < 0.35 * d:
             rt60 = float(torch.empty(()).uniform_(0.08, 0.25))
             y = self._reverb(y, rt60=rt60)
         # 5. Random time shift (breaks grid-aligned shortcuts!)
-        if torch.rand(()) < 0.5:
-            shift = int(torch.randint(-4000, 4001, ()))
+        if d >= 0.3 and torch.rand(()) < 0.5 * d:
+            max_shift = max(1, int(4000 * d))
+            shift = int(torch.randint(-max_shift, max_shift + 1, ()))
             y = torch.roll(y, shifts=shift, dims=-1)
         # 6. Short packet-loss dropout
-        if torch.rand(()) < 0.25:
+        if d >= 0.5 and torch.rand(()) < 0.25 * d:
             length = y.shape[-1]
             width = max(1, int(length * float(torch.empty(()).uniform_(0.01, 0.06))))
             start = int(torch.randint(0, max(1, length - width + 1), ()))
