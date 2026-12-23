@@ -26,3 +26,8 @@ def test_sdk_embed_and_verify_roundtrip(tmp_path):
     assert verdict["status"] == "verified"
     assert verdict["asset_id"] == receipt["asset_id"]
     assert verdict["signature_valid"] is True
+
+    manifest = test_client.get(f"/v1/assets/{receipt['asset_id']}/manifest").json()
+    assert manifest["schema"] == "tracemark.manifest.v1"
+    assert manifest["signature"]["algorithm"] == "Ed25519"
+    assert manifest["claim"]["asset_id"] == receipt["asset_id"]

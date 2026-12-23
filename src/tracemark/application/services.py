@@ -403,5 +403,30 @@ class TraceMarkService:
     def get_asset_audio(self, asset_id: str) -> bytes:
         return self.store.get(f"assets/{asset_id}.wav")
 
+    def export_manifest(self, asset_id: str) -> dict[str, Any] | None:
+        """Export a self-contained C2PA-style provenance manifest for offline Ed25519 verification."""
+        rec = self.repo.get_record(asset_id)
+        if not rec:
+            return None
+        issuer = self.repo.get_issuer(rec["issuer_id"])
+        key = self.repo.get_signing_key(rec["key_id"])
+        return {
+            "schema": "tracemark.manifest.v1",
+            "claim": _canonical_payload_dict(rec),
+            "signature": {
+                "algorithm": "Ed25519",
+                "key_id": rec["key_id"],
+                "key_status": key["status"] if key else "unknown",
+                "public_key_hex": key["public_key_hex"] if key else None,
+                "signature_hex": rec["signature_hex"],
+            },
+            "issuer": {
+                "issuer_id": rec["issuer_id"],
+                "name": issuer["name"] if issuer else None,
+                "organization": issuer["organization"] if issuer else None,
+                "status": issuer["status"] if issuer else "unknown",
+            },
+        }
+
     def list_audit_events(self, limit: int = 100) -> list[AuditEvent]:
         return [AuditEvent(**e) for e in self.repo.list_audit_events(limit=limit)]

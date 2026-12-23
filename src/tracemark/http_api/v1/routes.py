@@ -183,6 +183,14 @@ def download_asset_audio(request: Request, asset_id: str):
     )
 
 
+@router.get("/assets/{asset_id}/manifest")
+def get_asset_manifest(request: Request, asset_id: str):
+    manifest = _service(request).export_manifest(asset_id)
+    if not manifest:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return manifest
+
+
 @router.get("/audit", response_model=list[AuditEvent])
 def list_audit(request: Request, limit: int = 100):
     return _service(request).list_audit_events(limit=limit)
