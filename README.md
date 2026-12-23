@@ -117,4 +117,13 @@ New foundation:
 
 Install the new API dependencies with `pip install -e '.[dev]'`. Copy `.env.example` to `.env` if you want to configure local settings. Run the API using `uvicorn tracemark.api:app --reload`.
 
-This remains a development foundation. The neural model is still an untrained research baseline; no production verification claim is supported yet.
+## Platform v0.3 Highlights
+- **Swappable Watermark Engines (`TRACEMARK_WATERMARK_ENGINE`)**:
+  - `dsp`: Spread-spectrum engine with 16-bit sync + 128-bit payload + CRC-16 for instant local dev.
+  - `audioseal`: Meta AudioSeal (MIT) extended to 128-bit payloads via Reed-Solomon ECC + bit rotation.
+  - `pytorch`: **TraceMark-Net v1** — Causal dilated FiLM encoder, Dual-Head Localized Detector, Multi-Resolution STFT perceptual loss, and curriculum-scheduled `DifferentiableChannel`.
+- **Cryptographic Provenance**: Ed25519 issuer keypairs, key rotation & instant revocation, append-only audit log, and portable manifest export (`GET /v1/assets/{asset_id}/manifest`).
+- **Interactive Web Console**: `http://127.0.0.1:8001/dashboard`
+- **Python SDK**: `from tracemark.sdk import TraceMarkClient`
+- **Evaluation Harness**: `python -m tracemark.eval --engine dsp --clips 5` (see `docs/RESEARCH.md` for measured baselines).
+- **Cloud GPU Training**: `bash scripts/train_cloud.sh` (downloads speaker-disjoint LibriSpeech, trains TraceMark-Net v1, and benchmarks on held-out test speakers).
