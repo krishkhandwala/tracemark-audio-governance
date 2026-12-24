@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from fastapi import FastAPI
-from tracemark.core.config import get_settings
-from fastapi.responses import HTMLResponse
+import hmac
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from tracemark.application.ports import WatermarkEngine
 from tracemark.application.services import TraceMarkService
@@ -54,6 +54,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.model_configured = engine.is_ready
     app.state.service = service
+
+    @app.middleware("http")
+    async def bearer_auth_middleware(request: Request, call_next):
+        expected = cfg.api_key
+        path = request.url.path
+        if expected and path.startswith(cfg.api_v1_prefix) and path not in {
+            f"{cfg.api_v1_prefix}/health",
+            f"{cfg.api_v1_prefix}/model",
+        }:
+            auth = request.headers.get("authorization", "")
+            token = auth[7:] if auth.lower().startswith("bearer ") else ""
+            if not hmac.compare_digest(token, expected):
+                return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key"})
+        return await call_next(request)
 
     app.include_router(v1_router, prefix=cfg.api_v1_prefix)
 

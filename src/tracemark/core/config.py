@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     watermark_engine: str = "unconfigured"  # "unconfigured" | "dsp" | "pytorch"
     storage_root: str = "./data/objects"
     database_path: str = "./data/tracemark.db"
+    api_key: str | None = None  # Optional Bearer token; enforced when set
 
     model_config = SettingsConfigDict(env_prefix="TRACEMARK_", env_file=".env", extra="ignore")
     model_config = SettingsConfigDict(
