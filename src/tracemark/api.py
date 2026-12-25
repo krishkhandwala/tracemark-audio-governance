@@ -1,8 +1,10 @@
 """FastAPI composition root for the TraceMark modular monolith."""
 from __future__ import annotations
 
+from collections import defaultdict, deque
 from pathlib import Path
 import hmac
+import time
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
@@ -54,6 +56,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.model_configured = engine.is_ready
     app.state.service = service
+    rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+    @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        limit = cfg.rate_limit_per_minute
+        if limit > 0 and request.url.path.startswith(cfg.api_v1_prefix):
+            now = time.monotonic()
+            client_ip = request.client.host if request.client else "unknown"
+            bucket = rate_buckets[client_ip]
+            while bucket and now - bucket[0] >= 60.0:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded"},
+                    headers={"Retry-After": "60"},
+                )
+            bucket.append(now)
+        return await call_next(request)
 
     @app.middleware("http")
     async def bearer_auth_middleware(request: Request, call_next):

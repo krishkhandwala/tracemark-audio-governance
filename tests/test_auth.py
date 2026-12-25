@@ -25,3 +25,18 @@ def test_bearer_api_key_enforcement(tmp_path):
     res = client.get("/v1/issuers", headers={"Authorization": "Bearer tm_test_secret_123"})
     assert res.status_code == 200
     assert res.json() == []
+
+
+def test_rate_limiter_enforces_429(tmp_path):
+    settings = Settings(
+        watermark_engine="dsp",
+        storage_root=str(tmp_path / "objects"),
+        database_path=str(tmp_path / "tracemark.db"),
+        rate_limit_per_minute=2,
+    )
+    client = TestClient(create_app(settings))
+    assert client.get("/v1/health").status_code == 200
+    assert client.get("/v1/health").status_code == 200
+    limited = client.get("/v1/health")
+    assert limited.status_code == 429
+    assert limited.headers.get("retry-after") == "60"
