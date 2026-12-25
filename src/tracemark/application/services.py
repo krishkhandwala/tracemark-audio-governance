@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from tracemark.application.ports import ObjectStore, ProvenanceRepository, WatermarkEngine
+from tracemark.fingerprint import compute_acoustic_fingerprint, fingerprint_similarity
 from tracemark.domain.contracts import (
     AuditEvent,
     EmbedResult,
@@ -211,6 +212,8 @@ class TraceMarkService:
         content_sha256 = hashlib.sha256(marked_audio).hexdigest()
         issued_at = _now_iso()
         model_version = self.engine.model_version or "unknown"
+        merged_policy = dict(policy or {"disclosure": "ai_or_platform_origin"})
+        merged_policy["acoustic_fingerprint"] = compute_acoustic_fingerprint(marked_audio)
 
         record_unsigned: dict[str, Any] = {
             "asset_id": asset_id,
@@ -221,7 +224,7 @@ class TraceMarkService:
             "model_version": model_version,
             "content_sha256": content_sha256,
             "original_filename": original_filename,
-            "policy": policy or {"disclosure": "ai_or_platform_origin"},
+            "policy": merged_policy,
         }
 
         signer = Ed25519RecordSigner.from_private_bytes(bytes.fromhex(active_key["private_key_hex"]))
@@ -366,6 +369,12 @@ class TraceMarkService:
                 limitations=["Cryptographic provenance signature or issuer status failed verification."],
             )
 
+        result_policy = dict(record.get("policy", {}))
+        expected_fp = result_policy.get("acoustic_fingerprint")
+        if expected_fp:
+            actual_fp = compute_acoustic_fingerprint(audio_bytes)
+            result_policy["fingerprint_similarity"] = fingerprint_similarity(expected_fp, actual_fp)
+
         self._log(
             "verification.checked",
             VerificationStatus.VERIFIED.value,
@@ -384,7 +393,7 @@ class TraceMarkService:
             confidence=detection.confidence,
             issued_at=datetime.fromisoformat(record["issued_at"]),
             signature_valid=True,
-            policy=record.get("policy", {}),
+            policy=result_policy,
             checked_at=checked_at,
             limitations=[
                 "Provenance confirms the issuer signed this asset record; it does not prove speaker identity."
