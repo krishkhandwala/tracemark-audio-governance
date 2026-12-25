@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import json
-from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
+import uuid
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Request, Response, UploadFile
 
 from tracemark.application.services import TraceMarkService
 from tracemark.domain.contracts import (
@@ -197,6 +198,45 @@ def get_asset_manifest(request: Request, asset_id: str):
     if not manifest:
         raise HTTPException(status_code=404, detail="Asset not found")
     return manifest
+
+
+@router.post("/jobs/verify", status_code=202)
+async def submit_verify_job(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    audio: UploadFile = File(...),
+):
+    settings = request.app.state.settings
+    if audio.content_type not in ALLOWED_AUDIO_TYPES:
+        raise HTTPException(status_code=415, detail="Unsupported audio content type")
+    content = await audio.read(settings.max_upload_bytes + 1)
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail="Audio exceeds configured upload limit")
+    if not request.app.state.engine.is_ready:
+        raise HTTPException(status_code=503, detail="Watermark detector is not configured; verification is unavailable")
+
+    job_id = f"job_{uuid.uuid4().hex[:12]}"
+    jobs: dict = request.app.state.jobs
+    jobs[job_id] = {"job_id": job_id, "status": "pending", "result": None, "error": None}
+    service = _service(request)
+
+    def _run() -> None:
+        try:
+            res = service.verify_audio(content)
+            jobs[job_id] = {"job_id": job_id, "status": "completed", "result": res.model_dump(mode="json"), "error": None}
+        except Exception as exc:
+            jobs[job_id] = {"job_id": job_id, "status": "failed", "result": None, "error": str(exc)}
+
+    background_tasks.add_task(_run)
+    return {"job_id": job_id, "status": "pending", "poll_url": f"{settings.api_v1_prefix}/jobs/{job_id}"}
+
+
+@router.get("/jobs/{job_id}")
+def get_job_status(request: Request, job_id: str):
+    job = request.app.state.jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
 
 
 @router.get("/audit", response_model=list[AuditEvent])

@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.model_configured = engine.is_ready
     app.state.service = service
+    app.state.jobs = {}
     rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
     @app.middleware("http")
