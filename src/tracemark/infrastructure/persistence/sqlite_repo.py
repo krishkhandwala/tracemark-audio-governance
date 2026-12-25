@@ -98,6 +98,10 @@ class SQLiteProvenanceRepository:
             rows = conn.execute("SELECT * FROM issuers ORDER BY created_at DESC").fetchall()
             return [dict(r) for r in rows]
 
+    def update_issuer_status(self, issuer_id: str, status: str) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE issuers SET status = ? WHERE issuer_id = ?", (status, issuer_id))
+
     def create_signing_key(
         self,
         key_id: str,

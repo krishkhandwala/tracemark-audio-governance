@@ -81,6 +81,14 @@ def get_issuer(request: Request, issuer_id: str):
     return issuer
 
 
+@router.post("/issuers/{issuer_id}/suspend", response_model=Issuer)
+def suspend_issuer(request: Request, issuer_id: str):
+    try:
+        return _service(request).suspend_issuer(issuer_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/issuers/{issuer_id}/keys/rotate", response_model=SigningKeyInfo)
 def rotate_key(request: Request, issuer_id: str):
     try:

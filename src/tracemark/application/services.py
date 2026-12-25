@@ -133,6 +133,16 @@ class TraceMarkService:
     def list_issuers(self) -> list[Issuer]:
         return [self._build_issuer(r) for r in self.repo.list_issuers()]
 
+    def suspend_issuer(self, issuer_id: str) -> Issuer:
+        issuer = self.repo.get_issuer(issuer_id)
+        if not issuer:
+            raise KeyError(f"Issuer not found: {issuer_id}")
+        self.repo.update_issuer_status(issuer_id, IssuerStatus.SUSPENDED.value)
+        self._log("issuer.suspended", "ok", issuer_id=issuer_id)
+        updated = self.repo.get_issuer(issuer_id)
+        assert updated is not None
+        return self._build_issuer(updated)
+
     def rotate_issuer_key(self, issuer_id: str) -> SigningKeyInfo:
         issuer = self.repo.get_issuer(issuer_id)
         if not issuer:
