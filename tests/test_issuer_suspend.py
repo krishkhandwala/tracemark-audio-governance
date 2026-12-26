@@ -36,3 +36,9 @@ def test_suspend_issuer_blocks_embedding_and_invalidates_verification(tmp_path):
     # Existing watermarked clip now verifies as invalid_proof
     verdict = sdk.verify(marked)
     assert verdict["status"] == "invalid_proof"
+
+    # Reactivating issuer restores verification to verified
+    react = client.post(f"/v1/issuers/{issuer['issuer_id']}/reactivate")
+    assert react.status_code == 200
+    assert react.json()["status"] == "active"
+    assert sdk.verify(marked)["status"] == "verified"

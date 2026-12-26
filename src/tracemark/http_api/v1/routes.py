@@ -90,6 +90,14 @@ def suspend_issuer(request: Request, issuer_id: str):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.post("/issuers/{issuer_id}/reactivate", response_model=Issuer)
+def reactivate_issuer(request: Request, issuer_id: str):
+    try:
+        return _service(request).reactivate_issuer(issuer_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/issuers/{issuer_id}/keys/rotate", response_model=SigningKeyInfo)
 def rotate_key(request: Request, issuer_id: str):
     try:
