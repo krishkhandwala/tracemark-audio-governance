@@ -350,8 +350,13 @@
       document.getElementById('issuers-list').innerHTML = issuers.length ? issuers.map(i => `
         <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;background:var(--surface-2);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div><strong>${i.name}</strong> <span class="pill">${i.issuer_id}</span> ${i.organization ? `<span style="color:var(--muted);font-size:0.84rem;">${i.organization}</span>` : ''}</div>
-            <button class="btn secondary sm" onclick="rotateKey('${i.issuer_id}')">Rotate Key</button>
+            <div><strong>${i.name}</strong> <span class="pill">${i.issuer_id}</span> <span class="pill ${i.status === 'active' ? 'ok' : 'err'}">${i.status}</span> ${i.organization ? `<span style="color:var(--muted);font-size:0.84rem;">${i.organization}</span>` : ''}</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn secondary sm" onclick="rotateKey('${i.issuer_id}')">Rotate Key</button>
+              ${i.status === 'active'
+                ? `<button class="btn danger sm" onclick="toggleIssuer('${i.issuer_id}','suspend')">Suspend</button>`
+                : `<button class="btn secondary sm" onclick="toggleIssuer('${i.issuer_id}','reactivate')">Reactivate</button>`}
+            </div>
           </div>
           <table style="margin-top:10px;">
             <thead><tr><th>Key ID</th><th>Status</th><th>Ed25519 Public Key</th><th>Action</th></tr></thead>
@@ -379,7 +384,8 @@
           <td class="mono">${a.model_version}</td>
           <td>
             <a class="pill" style="text-decoration:none;margin-right:6px;" href="/v1/assets/${a.asset_id}/audio">WAV</a>
-            <a class="pill" style="text-decoration:none;" target="_blank" href="/v1/assets/${a.asset_id}/manifest">Manifest</a>
+            <a class="pill" style="text-decoration:none;margin-right:6px;" target="_blank" href="/v1/assets/${a.asset_id}/manifest">Manifest</a>
+            <button class="btn danger sm" onclick="deleteAsset('${a.asset_id}')">Delete</button>
           </td>
         </tr>
       `).join('') || '<tr><td colspan="6" style="color:var(--muted);">No signed assets yet.</td></tr>';
@@ -412,6 +418,16 @@
 
     async function rotateKey(issuerId) {
       await fetch(`/v1/issuers/${issuerId}/keys/rotate`, { method: 'POST' });
+      await refreshAll();
+    }
+
+    async function toggleIssuer(issuerId, action) {
+      await fetch(`/v1/issuers/${issuerId}/${action}`, { method: 'POST' });
+      await refreshAll();
+    }
+
+    async function deleteAsset(assetId) {
+      await fetch(`/v1/assets/${assetId}`, { method: 'DELETE' });
       await refreshAll();
     }
 
