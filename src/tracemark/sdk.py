@@ -75,5 +75,30 @@ class TraceMarkClient:
         r.raise_for_status()
         return r.json()
 
+    def suspend_issuer(self, issuer_id: str) -> dict[str, Any]:
+        r = self._client.post(f"/v1/issuers/{issuer_id}/suspend")
+        r.raise_for_status()
+        return r.json()
+
+    def reactivate_issuer(self, issuer_id: str) -> dict[str, Any]:
+        r = self._client.post(f"/v1/issuers/{issuer_id}/reactivate")
+        r.raise_for_status()
+        return r.json()
+
+    def get_manifest(self, asset_id: str) -> dict[str, Any]:
+        r = self._client.get(f"/v1/assets/{asset_id}/manifest")
+        r.raise_for_status()
+        return r.json()
+
+    def delete_asset(self, asset_id: str) -> dict[str, Any]:
+        r = self._client.delete(f"/v1/assets/{asset_id}")
+        r.raise_for_status()
+        return r.json()
+
+    def get_stats(self) -> dict[str, Any]:
+        r = self._client.get("/v1/stats")
+        r.raise_for_status()
+        return r.json()
+
     def close(self) -> None:
         self._client.close()
