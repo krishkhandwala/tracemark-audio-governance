@@ -174,6 +174,48 @@ async def verify_audio(request: Request, audio: UploadFile = File(...)):
 # --- Assets & Audit ---
 
 
+@router.post("/verify/batch")
+async def verify_audio_batch(request: Request, files: list[UploadFile] = File(...)):
+    settings = request.app.state.settings
+    if not request.app.state.engine.is_ready:
+        raise HTTPException(status_code=503, detail="Watermark detector is not configured; verification is unavailable")
+    if len(files) > 20:
+        raise HTTPException(status_code=400, detail="Batch size exceeds maximum of 20 files")
+
+    results = []
+    verified_count = 0
+    not_detected_count = 0
+    failed_count = 0
+    service = _service(request)
+
+    for f in files:
+        content = await f.read(settings.max_upload_bytes + 1)
+        if len(content) > settings.max_upload_bytes:
+            failed_count += 1
+            results.append({"filename": f.filename, "error": "Exceeds upload limit"})
+            continue
+        try:
+            verdict = service.verify_audio(content).model_dump(mode="json")
+            if verdict["status"] == "verified":
+                verified_count += 1
+            elif verdict["status"] == "not_detected":
+                not_detected_count += 1
+            else:
+                failed_count += 1
+            results.append({"filename": f.filename, "verdict": verdict})
+        except Exception as exc:
+            failed_count += 1
+            results.append({"filename": f.filename, "error": str(exc)})
+
+    return {
+        "total": len(files),
+        "verified": verified_count,
+        "not_detected": not_detected_count,
+        "failed": failed_count,
+        "results": results,
+    }
+
+
 @router.get("/assets", response_model=list[ProvenanceRecord])
 def list_assets(request: Request, limit: int = 50):
     return _service(request).list_assets(limit=limit)
