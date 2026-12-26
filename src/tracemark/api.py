@@ -18,6 +18,7 @@ from tracemark.infrastructure.persistence.sqlite_repo import SQLiteProvenanceRep
 from tracemark.infrastructure.storage.local import LocalObjectStore
 
 DASHBOARD_HTML = Path(__file__).parent / "web" / "dashboard.html"
+LANDING_HTML = Path(__file__).parent / "web" / "landing.html"
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -43,8 +44,22 @@ def _build_engine(settings: Settings) -> WatermarkEngine:
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     engine = _build_engine(cfg)
-    repo = SQLiteProvenanceRepository(cfg.database_path)
-    store = LocalObjectStore(cfg.storage_root)
+    if cfg.database_url:
+        from tracemark.infrastructure.persistence.postgres_repo import PostgresProvenanceRepository
+        repo = PostgresProvenanceRepository(cfg.database_url)
+    else:
+        repo = SQLiteProvenanceRepository(cfg.database_path)
+
+    if cfg.s3_bucket:
+        from tracemark.infrastructure.storage.s3 import S3ObjectStore
+        store = S3ObjectStore(
+            bucket=cfg.s3_bucket,
+            endpoint_url=cfg.s3_endpoint_url,
+            access_key_id=cfg.s3_access_key_id,
+            secret_access_key=cfg.s3_secret_access_key,
+        )
+    else:
+        store = LocalObjectStore(cfg.storage_root)
     service = TraceMarkService(engine=engine, repo=repo, store=store, api_prefix=cfg.api_v1_prefix)
 
     app = FastAPI(
@@ -93,15 +108,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(v1_router, prefix=cfg.api_v1_prefix)
 
-    @app.get("/")
+    @app.get("/", response_class=HTMLResponse)
     def root():
-        return {"name": settings.app_name, "version": settings.app_version, "docs": "/docs"}
-        return {
-            "name": cfg.app_name,
-            "version": cfg.app_version,
-            "dashboard": "/dashboard",
-            "docs": "/docs",
-        }
+        if LANDING_HTML.exists():
+            return HTMLResponse(LANDING_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse(f"<h1>{cfg.app_name}</h1><p><a href='/dashboard'>Console</a> | <a href='/docs'>Docs</a></p>")
 
     @app.get("/dashboard", response_class=HTMLResponse)
     def dashboard():

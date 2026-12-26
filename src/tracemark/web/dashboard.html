@@ -500,13 +500,40 @@
           <div class="k">Issuer / Key</div><div class="v">${data.issuer_id} / ${data.key_id}</div>
           <div class="k">Ed25519 Sig</div><div class="v">${data.signature_hex.slice(0, 48)}...</div>
         </div>
+        <canvas id="embed-waveform" width="520" height="72" style="width:100%;height:72px;background:#0b0f19;border:1px solid var(--border);border-radius:8px;margin-top:12px;display:block;"></canvas>
         <audio controls src="${objUrl}"></audio>
         <div class="btn-row" style="margin-top:14px;">
           <a class="btn secondary" style="text-decoration:none;display:inline-block;" href="${data.audio_download_url}">Download WAV</a>
           <button class="btn" onclick="verifyLastEmbedded()">Send to Verifier &rarr;</button>
         </div>
       `;
+      drawWaveform(lastEmbeddedBlob, 'embed-waveform');
       await refreshAll();
+    }
+
+    async function drawWaveform(blob, canvasId) {
+      try {
+        const ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await ctxAudio.decodeAudioData(await blob.arrayBuffer());
+        const ch = decoded.getChannelData(0);
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const step = Math.max(1, Math.floor(ch.length / canvas.width));
+        const mid = canvas.height / 2;
+        ctx.fillStyle = '#34d399';
+        for (let x = 0; x < canvas.width; x++) {
+          let peak = 0;
+          const start = x * step;
+          for (let j = 0; j < step; j++) {
+            const v = Math.abs(ch[start + j] || 0);
+            if (v > peak) peak = v;
+          }
+          const h = Math.max(2, peak * canvas.height * 0.9);
+          ctx.fillRect(x, mid - h / 2, 1, h);
+        }
+      } catch (_) {}
     }
 
     async function verifyLastEmbedded() {

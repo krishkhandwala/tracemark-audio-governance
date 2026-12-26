@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TraceMark — Cryptographic Provenance for AI Audio</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1626;
+      --surface-2: #162035;
+      --border: #23304d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --green: #10b981;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(99,102,241,0.18), transparent 45%),
+                  radial-gradient(circle at 80% 10%, rgba(34,211,238,0.12), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    nav {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 14px var(--accent-2); }
+    .nav-links { display: flex; gap: 14px; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .btn.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .hero {
+      max-width: 960px;
+      margin: 48px auto 36px;
+      padding: 0 24px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(34,211,238,0.35);
+      background: rgba(34,211,238,0.08);
+      color: var(--accent-2);
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin-bottom: 18px;
+    }
+    .hero p {
+      font-size: 1.12rem;
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto 28px;
+    }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    .grid {
+      max-width: 1120px;
+      margin: 40px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: rgba(15, 22, 38, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+    .card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+    .card p { font-size: 0.9rem; color: var(--muted); }
+    pre {
+      background: #060911;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      margin-top: 12px;
+    }
+    .sandbox {
+      max-width: 900px;
+      margin: 32px auto 64px;
+      padding: 0 24px;
+    }
+    canvas {
+      width: 100%;
+      height: 84px;
+      background: #060911;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 14px;
+      display: block;
+    }
+    footer {
+      text-align: center;
+      padding: 28px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="brand"><span class="dot"></span> TraceMark</div>
+    <div class="nav-links">
+      <a href="/docs">API Docs</a>
+      <a href="/v1/health">Status</a>
+      <a href="/dashboard" class="btn">Launch Console &rarr;</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="badge" id="live-badge">Ed25519 + 128-bit Audio Provenance</div>
+    <h1>Cryptographic Provenance<br />for Real-Time &amp; AI Audio</h1>
+    <p>
+      Embed an invisible 128-bit asset locator into speech, bind it to an Ed25519-signed provenance record
+      with instant key revocation and anti-transplant acoustic fingerprinting, and verify anywhere in milliseconds.
+    </p>
+    <div class="cta-row">
+      <a href="/dashboard" class="btn">Open Provenance Console</a>
+      <a href="/docs" class="btn secondary">Explore /v1 REST API</a>
+    </div>
+  </section>
+
+  <section class="sandbox">
+    <div class="card">
+      <h3>3-Line Python SDK Integration</h3>
+      <p>Drop TraceMark directly into your Voice AI, TTS, or media pipeline.</p>
+<pre>from tracemark.sdk import TraceMarkClient
+
+client = TraceMarkClient(base_url="https://your-tracemark-host", api_key="tm_live_...")
+receipt = client.embed(wav_bytes, issuer_id="iss_acme_voice")
+verdict = client.verify(client.download_audio(receipt["asset_id"]))
+# -> {"status": "verified", "signature_valid": True, "issuer_name": "Acme Voice"}</pre>
+      <canvas id="hero-wave" width="840" height="84"></canvas>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h3>1. Opaque 128-bit Watermark</h3>
+      <p>Never embeds PII or fragile metadata headers. Survives metadata stripping while keeping identity strictly server-side.</p>
+    </div>
+    <div class="card">
+      <h3>2. Ed25519 + Instant Revocation</h3>
+      <p>Every asset is backed by a canonical Ed25519 proof, acoustic fingerprint, portable C2PA-style manifest, and instant key revocation.</p>
+    </div>
+    <div class="card">
+      <h3>3. Swappable ML Engines</h3>
+      <p>Built on clean Ports &amp; Adapters: run Spread-Spectrum DSP, Meta AudioSeal, or your custom trained TraceMark-Net v1 PyTorch model.</p>
+    </div>
+  </section>
+
+  <footer>TraceMark Audio Provenance Platform &bull; Built for Voice AI, Media &amp; Compliance (EU AI Act Art. 50)</footer>
+
+  <script>
+    fetch('/v1/model').then(r => r.json()).then(m => {
+      const el = document.getElementById('live-badge');
+      if (m.loaded) el.textContent = `LIVE ENGINE: ${m.model_version} · Ed25519 Provenance`;
+    }).catch(() => {});
+
+    // Subtle animated provenance waveform preview
+    const c = document.getElementById('hero-wave');
+    const ctx = c.getContext('2d');
+    let phase = 0;
+    function draw() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      const bars = 96;
+      const w = c.width / bars;
+      for (let i = 0; i < bars; i++) {
+        const amp = 10 + 26 * Math.abs(Math.sin(i * 0.22 + phase) * Math.cos(i * 0.07 - phase * 0.5));
+        ctx.fillStyle = i % 7 === 0 ? '#22d3ee' : '#6366f1';
+        ctx.fillRect(i * w + 2, (c.height - amp) / 2, w - 4, amp);
+      }
+      phase += 0.03;
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

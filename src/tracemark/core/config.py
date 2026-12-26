@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     watermark_engine: str = "unconfigured"  # "unconfigured" | "dsp" | "pytorch"
     storage_root: str = "./data/objects"
     database_path: str = "./data/tracemark.db"
+    database_url: str | None = None  # Optional Postgres DSN (uses PostgresProvenanceRepository)
+    s3_bucket: str | None = None  # Optional S3/R2 bucket (uses S3ObjectStore)
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
     api_key: str | None = None  # Optional Bearer token; enforced when set
     rate_limit_per_minute: int = 0  # 0 = disabled; >0 enforces per-IP sliding window
 
