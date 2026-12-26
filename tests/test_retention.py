@@ -29,3 +29,8 @@ def test_asset_deletion_removes_audio_and_provenance(tmp_path):
     assert client.get(f"/v1/assets/{asset_id}/audio").status_code == 404
     # Audio still contains the opaque watermark bits, but registry record is gone
     assert sdk.verify(marked)["status"] == "unknown_issuer"
+
+    stats = client.get("/v1/stats").json()
+    assert stats["issuers_total"] == 1
+    assert stats["assets_total"] == 0
+    assert stats["verifications_total"] >= 1

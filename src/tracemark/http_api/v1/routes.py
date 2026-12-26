@@ -254,6 +254,11 @@ def get_job_status(request: Request, job_id: str):
     return job
 
 
+@router.get("/stats")
+def platform_stats(request: Request):
+    return _service(request).get_stats()
+
+
 @router.get("/audit", response_model=list[AuditEvent])
 def list_audit(request: Request, limit: int = 100):
     return _service(request).list_audit_events(limit=limit)

@@ -469,3 +469,17 @@ class TraceMarkService:
 
     def list_audit_events(self, limit: int = 100) -> list[AuditEvent]:
         return [AuditEvent(**e) for e in self.repo.list_audit_events(limit=limit)]
+
+    def get_stats(self) -> dict[str, Any]:
+        issuers = self.repo.list_issuers()
+        records = self.repo.list_records(limit=10_000)
+        events = self.repo.list_audit_events(limit=10_000)
+        return {
+            "engine": self.engine.engine_name,
+            "model_version": self.engine.model_version,
+            "issuers_total": len(issuers),
+            "issuers_active": sum(1 for i in issuers if i["status"] == IssuerStatus.ACTIVE.value),
+            "assets_total": len(records),
+            "audit_events_total": len(events),
+            "verifications_total": sum(1 for e in events if e["event_type"] == "verification.checked"),
+        }
