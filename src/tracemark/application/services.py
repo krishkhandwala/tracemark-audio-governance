@@ -414,6 +414,7 @@ class TraceMarkService:
             issued_at=datetime.fromisoformat(record["issued_at"]),
             signature_valid=True,
             policy=result_policy,
+            localized_segments=list(detection.localized_segments),
             checked_at=checked_at,
             limitations=[
                 "Provenance confirms the issuer signed this asset record; it does not prove speaker identity."

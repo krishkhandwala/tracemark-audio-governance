@@ -111,6 +111,7 @@ class VerificationResult(BaseModel):
     issued_at: datetime | None = None
     signature_valid: bool | None = None
     policy: dict[str, Any] = Field(default_factory=dict)
+    localized_segments: list[dict[str, float]] = Field(default_factory=list)
     checked_at: datetime
     limitations: list[str] = Field(default_factory=list)
 

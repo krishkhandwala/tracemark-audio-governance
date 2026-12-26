@@ -1,8 +1,7 @@
 """Ports (interfaces) that let us replace infrastructure without rewriting domain logic."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 
@@ -12,6 +11,7 @@ class Detection:
     payload: bytes | None
     confidence: float | None
     model_version: str | None
+    localized_segments: list[dict[str, float]] = field(default_factory=list)
 
 
 class WatermarkEngine(Protocol):
