@@ -200,6 +200,13 @@ def download_asset_audio(request: Request, asset_id: str):
     )
 
 
+@router.delete("/assets/{asset_id}")
+def delete_asset(request: Request, asset_id: str):
+    if not _service(request).delete_asset(asset_id):
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return {"deleted": True, "asset_id": asset_id}
+
+
 @router.get("/assets/{asset_id}/manifest")
 def get_asset_manifest(request: Request, asset_id: str):
     manifest = _service(request).export_manifest(asset_id)

@@ -432,6 +432,16 @@ class TraceMarkService:
     def get_asset_audio(self, asset_id: str) -> bytes:
         return self.store.get(f"assets/{asset_id}.wav")
 
+    def delete_asset(self, asset_id: str) -> bool:
+        rec = self.repo.get_record(asset_id)
+        if not rec:
+            return False
+        self.store.delete(f"assets/{asset_id}.wav")
+        deleted = self.repo.delete_record(asset_id)
+        if deleted:
+            self._log("asset.deleted", "ok", issuer_id=rec["issuer_id"], asset_id=asset_id)
+        return deleted
+
     def export_manifest(self, asset_id: str) -> dict[str, Any] | None:
         """Export a self-contained C2PA-style provenance manifest for offline Ed25519 verification."""
         rec = self.repo.get_record(asset_id)

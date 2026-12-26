@@ -207,6 +207,11 @@ class SQLiteProvenanceRepository:
             ).fetchall()
             return [self._row_to_record(r) for r in rows]
 
+    def delete_record(self, asset_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM provenance_records WHERE asset_id = ?", (asset_id,))
+            return cur.rowcount > 0
+
     # --- Audit Events ---
 
     def append_audit_event(self, event: dict[str, Any]) -> None:
