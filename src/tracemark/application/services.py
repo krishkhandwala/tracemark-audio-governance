@@ -7,10 +7,16 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from tracemark.application.ports import ObjectStore, ProvenanceRepository, WatermarkEngine
+from tracemark.application.ports import (
+    DeepfakeDetector,
+    ObjectStore,
+    ProvenanceRepository,
+    WatermarkEngine,
+)
 from tracemark.fingerprint import compute_acoustic_fingerprint, fingerprint_similarity
 from tracemark.domain.contracts import (
     AuditEvent,
+    DeepfakeAssessment,
     EmbedResult,
     Issuer,
     IssuerStatus,
@@ -52,11 +58,13 @@ class TraceMarkService:
         repo: ProvenanceRepository,
         store: ObjectStore,
         api_prefix: str = "/v1",
+        deepfake_detector: DeepfakeDetector | None = None,
     ):
         self.engine = engine
         self.repo = repo
         self.store = store
         self.api_prefix = api_prefix.rstrip("/")
+        self.deepfake_detector = deepfake_detector
 
     def _log(
         self,
@@ -273,12 +281,35 @@ class TraceMarkService:
             provenance_url=f"{self.api_prefix}/assets/{asset_id}",
         )
 
+    def analyze_deepfake(self, audio_bytes: bytes) -> DeepfakeAssessment:
+        if not self.deepfake_detector or not self.deepfake_detector.is_ready:
+            raise RuntimeError("Passive deepfake detector is not configured")
+        res = self.deepfake_detector.analyze(audio_bytes)
+        self._log(
+            "deepfake.analyzed",
+            res.verdict,
+            details={"spoof_probability": res.spoof_probability, "model_id": res.model_id},
+        )
+        return DeepfakeAssessment(
+            verdict=res.verdict,
+            spoof_probability=res.spoof_probability,
+            authenticity_score=res.authenticity_score,
+            model_id=res.model_id,
+            raw_scores=res.raw_scores,
+        )
+
+    def _optional_deepfake(self, audio_bytes: bytes) -> DeepfakeAssessment | None:
+        if self.deepfake_detector and self.deepfake_detector.is_ready:
+            return self.analyze_deepfake(audio_bytes)
+        return None
+
     def verify_audio(self, audio_bytes: bytes) -> VerificationResult:
         if not self.engine.is_ready:
             raise RuntimeError("Watermark engine is not configured")
 
         checked_at = _now_dt()
         detection = self.engine.detect(audio_bytes)
+        deepfake = self._optional_deepfake(audio_bytes)
 
         if not detection.detected or detection.payload is None:
             self._log("verification.checked", VerificationStatus.NOT_DETECTED.value)
@@ -287,6 +318,7 @@ class TraceMarkService:
                 watermark_detected=False,
                 model_version=detection.model_version,
                 confidence=detection.confidence,
+                deepfake=deepfake,
                 checked_at=checked_at,
                 limitations=[
                     "No valid watermark was detected.",
@@ -352,6 +384,7 @@ class TraceMarkService:
                 issued_at=datetime.fromisoformat(record["issued_at"]),
                 signature_valid=False,
                 policy=record.get("policy", {}),
+                deepfake=deepfake,
                 checked_at=checked_at,
                 limitations=[
                     f"Signing key {signing_key['key_id']} was revoked ({signing_key.get('revocation_reason') or 'no reason'})."
@@ -385,6 +418,7 @@ class TraceMarkService:
                 issued_at=datetime.fromisoformat(record["issued_at"]),
                 signature_valid=sig_valid,
                 policy=record.get("policy", {}),
+                deepfake=deepfake,
                 checked_at=checked_at,
                 limitations=["Cryptographic provenance signature or issuer status failed verification."],
             )
@@ -411,6 +445,7 @@ class TraceMarkService:
             payload_hex=payload_hex,
             model_version=detection.model_version,
             confidence=detection.confidence,
+            deepfake=deepfake,
             issued_at=datetime.fromisoformat(record["issued_at"]),
             signature_valid=True,
             policy=result_policy,

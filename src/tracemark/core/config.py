@@ -11,7 +11,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/v1"
     max_upload_bytes: int = 25 * 1024 * 1024
     model_checkpoint: str | None = None
-    watermark_engine: str = "unconfigured"  # "unconfigured" | "dsp" | "pytorch"
+    watermark_engine: str = "unconfigured"  # "unconfigured" | "dsp" | "audioseal" | "pytorch"
+    deepfake_detector: str = "unconfigured"  # "unconfigured" | "hf"
+    deepfake_model_id: str = "MelodyMachine/Deepfake-audio-detection-V2"
     storage_root: str = "./data/objects"
     database_path: str = "./data/tracemark.db"
     database_url: str | None = None  # Optional Postgres DSN (uses PostgresProvenanceRepository)

@@ -96,6 +96,16 @@ class EmbedResult(BaseModel):
     provenance_url: str
 
 
+class DeepfakeAssessment(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    verdict: str  # "likely_synthetic" | "likely_human" | "uncertain"
+    spoof_probability: float = Field(..., ge=0.0, le=1.0)
+    authenticity_score: float = Field(..., ge=0.0, le=1.0)
+    model_id: str
+    raw_scores: dict[str, float] = Field(default_factory=dict)
+
+
 class VerificationResult(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -112,6 +122,7 @@ class VerificationResult(BaseModel):
     signature_valid: bool | None = None
     policy: dict[str, Any] = Field(default_factory=dict)
     localized_segments: list[dict[str, float]] = Field(default_factory=list)
+    deepfake: DeepfakeAssessment | None = None
     checked_at: datetime
     limitations: list[str] = Field(default_factory=list)
 

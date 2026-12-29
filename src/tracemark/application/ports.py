@@ -77,3 +77,22 @@ class ProvenanceRepository(Protocol):
 class RecordSigner(Protocol):
     def sign(self, canonical_record: bytes) -> bytes: ...
     def verify(self, canonical_record: bytes, signature: bytes, public_key: bytes) -> bool: ...
+
+
+@dataclass(frozen=True)
+class DeepfakeResult:
+    verdict: str  # "likely_synthetic" | "likely_human" | "uncertain"
+    spoof_probability: float
+    authenticity_score: float
+    model_id: str
+    raw_scores: dict[str, float] = field(default_factory=dict)
+
+
+class DeepfakeDetector(Protocol):
+    @property
+    def is_ready(self) -> bool: ...
+
+    @property
+    def model_id(self) -> str | None: ...
+
+    def analyze(self, audio: bytes) -> DeepfakeResult: ...

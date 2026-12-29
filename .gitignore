@@ -7,7 +7,8 @@ data/raw/**
 data/processed/**
 data/objects/**
 data/*.db
-checkpoints/*.pt
+checkpoints/
+*.safetensors
 *.wav
 *.json
 !configs/*.json
