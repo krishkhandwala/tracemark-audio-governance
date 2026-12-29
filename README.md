@@ -127,3 +127,13 @@ Install the new API dependencies with `pip install -e '.[dev]'`. Copy `.env.exam
 - **Python SDK**: `from tracemark.sdk import TraceMarkClient`
 - **Evaluation Harness**: `python -m tracemark.eval --engine dsp --clips 5` (see `docs/RESEARCH.md` for measured baselines).
 - **Cloud GPU Training**: `bash scripts/train_cloud.sh` (downloads speaker-disjoint LibriSpeech, trains TraceMark-Net v1, and benchmarks on held-out test speakers).
+
+## Platform v0.4 Highlights (Two-Layer Audio Verification & SaaS Console)
+- **Layer 2 Passive AI Voice / Deepfake Detector (`TRACEMARK_DEEPFAKE_DETECTOR=hf`)**:
+  - Runs a trained WavLM / Wav2Vec2-XLS-R classifier (`POST /v1/detect-deepfake` and automatically enriched into `POST /v1/verify`) to detect synthetic/cloned voices even without a watermark.
+  - Free GPU training notebook: `notebooks/train_deepfake_free_gpu.ipynb` + CLI trainer `scripts/train_deepfake_detector.py`.
+- **Interactive Attack & Verify Playground (`/`)**: 3-click Embed → Channel Attack (`noise`, `gain`, `lowpass`, `resample`, `crop`) → Verify workflow.
+- **Customer Product Console (`/dashboard`)**:
+  - **Live Browser Mic Recorder** for real-time AI voice forensics.
+  - **Printable Cryptographic Provenance Certificates** (`GET /v1/assets/{asset_id}/certificate`).
+  - **Customer API Key Portal** (`POST/GET/DELETE /v1/api-keys`).
