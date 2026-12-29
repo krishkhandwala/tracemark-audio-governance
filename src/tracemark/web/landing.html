@@ -15,9 +15,12 @@
       --accent: #6366f1;
       --accent-2: #22d3ee;
       --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: radial-gradient(circle at 20% 0%, rgba(99,102,241,0.18), transparent 45%),
@@ -34,10 +37,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 14px var(--accent-2); }
-    .nav-links { display: flex; gap: 14px; align-items: center; }
+    .nav-links { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
     .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
     .nav-links a:hover { color: var(--text); }
     .btn {
@@ -50,12 +55,19 @@
       font-size: 0.9rem;
       text-decoration: none;
       cursor: pointer;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s, opacity 0.15s;
     }
+    .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
     .btn.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .btn.green { background: linear-gradient(135deg, #059669, #10b981); }
+    .btn.amber { background: linear-gradient(135deg, #d97706, #f59e0b); color: #070b14; }
     .hero {
       max-width: 960px;
-      margin: 48px auto 36px;
+      margin: 44px auto 32px;
       padding: 0 24px;
       text-align: center;
     }
@@ -85,22 +97,96 @@
     }
     .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
-    .grid {
+    .section {
       max-width: 1120px;
-      margin: 40px auto;
+      margin: 56px auto;
       padding: 0 24px;
+    }
+    .section-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .section-header h2 {
+      font-size: clamp(1.5rem, 3vw, 2.1rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+    .section-header p { color: var(--muted); font-size: 0.98rem; }
+
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 20px;
     }
     .card {
-      background: rgba(15, 22, 38, 0.85);
+      background: rgba(15, 22, 38, 0.88);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 24px;
     }
-    .card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+    .card.featured {
+      border-color: var(--accent);
+      box-shadow: 0 0 32px rgba(99, 102, 241, 0.16);
+    }
+    .card h3 { font-size: 1.08rem; margin-bottom: 8px; }
     .card p { font-size: 0.9rem; color: var(--muted); }
+
+    /* Interactive Playground */
+    .playground-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+      margin-top: 16px;
+    }
+    .step-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .step-num {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .step-card h4 { font-size: 1rem; font-weight: 700; }
+    select, input[type="file"] {
+      width: 100%;
+      background: #060911;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    audio { width: 100%; height: 36px; }
+    .status-box {
+      background: #060911;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      min-height: 76px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status-box.ok { border-color: rgba(16,185,129,0.55); color: #6ee7b7; }
+    .status-box.err { border-color: rgba(239,68,68,0.55); color: #fca5a5; }
+
+    /* Pricing */
+    .price { font-size: 2rem; font-weight: 800; margin: 12px 0 4px; letter-spacing: -0.03em; }
+    .price span { font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+    .features { list-style: none; margin: 16px 0 22px; display: flex; flex-direction: column; gap: 8px; font-size: 0.88rem; color: #cbd5e1; }
+    .features li::before { content: "✓ "; color: var(--green); font-weight: 700; }
+
     pre {
       background: #060911;
       border: 1px solid var(--border);
@@ -112,26 +198,13 @@
       color: #cbd5e1;
       margin-top: 12px;
     }
-    .sandbox {
-      max-width: 900px;
-      margin: 32px auto 64px;
-      padding: 0 24px;
-    }
-    canvas {
-      width: 100%;
-      height: 84px;
-      background: #060911;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-top: 14px;
-      display: block;
-    }
     footer {
       text-align: center;
-      padding: 28px;
+      padding: 32px 24px;
       color: var(--muted);
       font-size: 0.82rem;
       border-top: 1px solid var(--border);
+      margin-top: 64px;
     }
   </style>
 </head>
@@ -139,8 +212,9 @@
   <nav>
     <div class="brand"><span class="dot"></span> TraceMark</div>
     <div class="nav-links">
+      <a href="#playground">Live Demo</a>
+      <a href="#pricing">Pricing</a>
       <a href="/docs">API Docs</a>
-      <a href="/v1/health">Status</a>
       <a href="/dashboard" class="btn">Launch Console &rarr;</a>
     </div>
   </nav>
@@ -150,68 +224,346 @@
     <h1>Cryptographic Provenance<br />for Real-Time &amp; AI Audio</h1>
     <p>
       Embed an invisible 128-bit asset locator into speech, bind it to an Ed25519-signed provenance record
-      with instant key revocation and anti-transplant acoustic fingerprinting, and verify anywhere in milliseconds.
+      with instant key revocation, and verify authenticity even after noise, compression, or VoIP re-encoding.
     </p>
     <div class="cta-row">
-      <a href="/dashboard" class="btn">Open Provenance Console</a>
-      <a href="/docs" class="btn secondary">Explore /v1 REST API</a>
+      <a href="#playground" class="btn">Try Live Attack &amp; Verify Demo</a>
+      <a href="/dashboard" class="btn secondary">Open Provenance Console</a>
+      <a href="/docs" class="btn secondary">REST API Docs</a>
     </div>
   </section>
 
-  <section class="sandbox">
+  <!-- Interactive Watermark -> Attack -> Verify Playground -->
+  <section class="section" id="playground">
+    <div class="card">
+      <div class="section-header" style="margin-bottom: 18px;">
+        <h2>Interactive Watermark &rarr; Attack &rarr; Verify Playground</h2>
+        <p>Test TraceMark live against real-world channel distortions in 3 clicks.</p>
+      </div>
+      <div class="playground-grid">
+        <!-- Step 1 -->
+        <div class="step-card">
+          <div class="step-num">Step 1 · Embed</div>
+          <h4>Sign &amp; Watermark Audio</h4>
+          <p style="font-size:0.83rem;">Use a built-in synthetic audio clip or upload your own WAV file.</p>
+          <input type="file" id="pg-file" accept=".wav,audio/wav" />
+          <button class="btn" id="btn-embed" onclick="runEmbed()">1. Watermark Audio</button>
+          <audio id="audio-marked" controls style="display:none;"></audio>
+          <div class="status-box" id="out-embed">Ready. Click "1. Watermark Audio" to generate &amp; sign a clip.</div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-card">
+          <div class="step-num">Step 2 · Attack</div>
+          <h4>Simulate Channel Distortion</h4>
+          <p style="font-size:0.83rem;">Degrade the watermarked audio to simulate real-world distribution.</p>
+          <select id="pg-attack">
+            <option value="noise">Additive Noise (20 dB SNR)</option>
+            <option value="gain">Volume Attenuation (-6 dB)</option>
+            <option value="lowpass">VoIP / Telephony Lowpass (3.4 kHz)</option>
+            <option value="resample">8 kHz Telephony Resample</option>
+            <option value="crop">Trim / Crop (10% removed)</option>
+          </select>
+          <button class="btn amber" id="btn-attack" disabled onclick="runAttack()">2. Apply Attack</button>
+          <audio id="audio-attacked" controls style="display:none;"></audio>
+          <div class="status-box" id="out-attack">Complete Step 1 first to unlock channel attack simulation.</div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-card">
+          <div class="step-num">Step 3 · Verify</div>
+          <h4>Verify Cryptographic Provenance</h4>
+          <p style="font-size:0.83rem;">Extract the 128-bit watermark &amp; validate the Ed25519 signature.</p>
+          <button class="btn green" id="btn-verify" disabled onclick="runVerify()">3. Verify Attacked Audio</button>
+          <div class="status-box" id="out-verify">Awaiting watermarked or attacked audio...</div>
+        </div>
+      </div>
+
+      <!-- Standalone Passive AI Voice / Deepfake Detector -->
+      <div class="step-card" style="margin-top: 18px; border-color: rgba(34,211,238,0.45);">
+        <div class="step-num">Layer 2 · Trained WavLM Deepfake Detector (No Watermark Needed)</div>
+        <h4>Detect AI / Cloned Voice on Any Audio</h4>
+        <p style="font-size:0.85rem;">Upload any WAV/MP3 clip (human speech or AI voice clone) to score it with your trained <code>tracemark-deepfake-v1</code> neural model.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <input type="file" id="df-file" accept="audio/*" style="max-width:340px;" />
+          <button class="btn" id="btn-deepfake" onclick="runDeepfakeDetect()">Detect AI Voice</button>
+        </div>
+        <div class="status-box" id="out-deepfake">Upload an audio clip and click "Detect AI Voice" to run your trained WavLM deepfake detector.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3-Line SDK -->
+  <section class="section">
     <div class="card">
       <h3>3-Line Python SDK Integration</h3>
-      <p>Drop TraceMark directly into your Voice AI, TTS, or media pipeline.</p>
+      <p>Drop TraceMark directly into your Voice AI, TTS, dubbing, or media pipeline.</p>
 <pre>from tracemark.sdk import TraceMarkClient
 
-client = TraceMarkClient(base_url="https://your-tracemark-host", api_key="tm_live_...")
+client = TraceMarkClient(base_url="https://api.tracemark.io", api_key="tm_live_...")
 receipt = client.embed(wav_bytes, issuer_id="iss_acme_voice")
 verdict = client.verify(client.download_audio(receipt["asset_id"]))
 # -> {"status": "verified", "signature_valid": True, "issuer_name": "Acme Voice"}</pre>
-      <canvas id="hero-wave" width="840" height="84"></canvas>
     </div>
   </section>
 
-  <section class="grid">
-    <div class="card">
-      <h3>1. Opaque 128-bit Watermark</h3>
-      <p>Never embeds PII or fragile metadata headers. Survives metadata stripping while keeping identity strictly server-side.</p>
+  <!-- Core Architecture Pillars -->
+  <section class="section">
+    <div class="grid">
+      <div class="card">
+        <h3>1. Opaque 128-bit Watermark</h3>
+        <p>Never embeds PII or fragile metadata headers. Survives metadata stripping while keeping identity strictly server-side.</p>
+      </div>
+      <div class="card">
+        <h3>2. Ed25519 + Instant Revocation</h3>
+        <p>Every asset is backed by a canonical Ed25519 proof, acoustic fingerprint, portable manifest, and instant key revocation.</p>
+      </div>
+      <div class="card">
+        <h3>3. EU AI Act Art. 50 Ready</h3>
+        <p>Built for AI voice, TTS, and media platforms that need machine-readable provenance, audit logs, and verifiable compliance.</p>
+      </div>
     </div>
-    <div class="card">
-      <h3>2. Ed25519 + Instant Revocation</h3>
-      <p>Every asset is backed by a canonical Ed25519 proof, acoustic fingerprint, portable C2PA-style manifest, and instant key revocation.</p>
+  </section>
+
+  <!-- Pricing -->
+  <section class="section" id="pricing">
+    <div class="section-header">
+      <h2>Simple, Usage-Based Pricing</h2>
+      <p>Start free in development. Scale to millions of audio minutes with dedicated GPU workers.</p>
     </div>
-    <div class="card">
-      <h3>3. Swappable ML Engines</h3>
-      <p>Built on clean Ports &amp; Adapters: run Spread-Spectrum DSP, Meta AudioSeal, or your custom trained TraceMark-Net v1 PyTorch model.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Developer</h3>
+        <p>For prototyping &amp; testing</p>
+        <div class="price">$0 <span>/ mo</span></div>
+        <ul class="features">
+          <li>100 audio minutes / month</li>
+          <li>1 Registered Issuer</li>
+          <li>REST API &amp; Python SDK</li>
+          <li>Interactive Playground</li>
+        </ul>
+        <a href="/dashboard" class="btn secondary" style="width:100%;justify-content:center;">Start Free</a>
+      </div>
+      <div class="card featured">
+        <h3>Growth</h3>
+        <p>For AI voice &amp; media startups</p>
+        <div class="price">$199 <span>/ mo</span></div>
+        <ul class="features">
+          <li>2,500 audio minutes / month ($0.05/min overage)</li>
+          <li>5 Issuers + Key Rotation</li>
+          <li>Batch &amp; Async Verification API</li>
+          <li>Webhooks &amp; Portable Manifests</li>
+        </ul>
+        <a href="/dashboard" class="btn" style="width:100%;justify-content:center;">Request 60-Day Pilot</a>
+      </div>
+      <div class="card">
+        <h3>Scale &amp; Enterprise</h3>
+        <p>For high-volume platforms</p>
+        <div class="price">$999+ <span>/ mo</span></div>
+        <ul class="features">
+          <li>20,000+ audio minutes / month</li>
+          <li>Dedicated GPU inference workers</li>
+          <li>VPC / On-Prem deployment option</li>
+          <li>Custom SLA &amp; Audit Exports</li>
+        </ul>
+        <a href="/dashboard" class="btn secondary" style="width:100%;justify-content:center;">Contact Founders</a>
+      </div>
     </div>
   </section>
 
   <footer>TraceMark Audio Provenance Platform &bull; Built for Voice AI, Media &amp; Compliance (EU AI Act Art. 50)</footer>
 
   <script>
+    let markedBlob = null;
+    let attackedBlob = null;
+
     fetch('/v1/model').then(r => r.json()).then(m => {
       const el = document.getElementById('live-badge');
       if (m.loaded) el.textContent = `LIVE ENGINE: ${m.model_version} · Ed25519 Provenance`;
     }).catch(() => {});
 
-    // Subtle animated provenance waveform preview
-    const c = document.getElementById('hero-wave');
-    const ctx = c.getContext('2d');
-    let phase = 0;
-    function draw() {
-      ctx.clearRect(0, 0, c.width, c.height);
-      const bars = 96;
-      const w = c.width / bars;
-      for (let i = 0; i < bars; i++) {
-        const amp = 10 + 26 * Math.abs(Math.sin(i * 0.22 + phase) * Math.cos(i * 0.07 - phase * 0.5));
-        ctx.fillStyle = i % 7 === 0 ? '#22d3ee' : '#6366f1';
-        ctx.fillRect(i * w + 2, (c.height - amp) / 2, w - 4, amp);
+    // Generate a 4-second 16kHz mono PCM WAV in-browser if user doesn't upload a file
+    function generateDemoWav(durationSec = 4, sr = 16000) {
+      const numSamples = durationSec * sr;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sr, true);
+      view.setUint32(28, sr * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sr;
+        // Speech-like modulated harmonic signal
+        const env = 0.5 + 0.5 * Math.sin(2 * Math.PI * 3.0 * t);
+        const s = env * (0.35 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * Math.sin(2 * Math.PI * 440 * t) + 0.15 * Math.sin(2 * Math.PI * 660 * t));
+        view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true);
       }
-      phase += 0.03;
-      requestAnimationFrame(draw);
+      return new Blob([buffer], { type: 'audio/wav' });
     }
-    draw();
+
+    async function ensureDemoIssuer() {
+      const listRes = await fetch('/v1/issuers');
+      const issuers = await listRes.json();
+      const existing = issuers.find(i => i.status === 'active');
+      if (existing) return existing.issuer_id;
+      const createRes = await fetch('/v1/issuers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'TraceMark Playground', organization: 'TraceMark Demo' })
+      });
+      const created = await createRes.json();
+      return created.issuer_id;
+    }
+
+    async function runEmbed() {
+      const out = document.getElementById('out-embed');
+      const btn = document.getElementById('btn-embed');
+      btn.disabled = true;
+      out.className = 'status-box';
+      out.textContent = 'Embedding 128-bit watermark & signing Ed25519 provenance record...';
+      try {
+        const issuerId = await ensureDemoIssuer();
+        const fileInput = document.getElementById('pg-file');
+        const audioBlob = fileInput.files[0] || generateDemoWav(4, 16000);
+        const fd = new FormData();
+        fd.append('issuer_id', issuerId);
+        fd.append('audio', audioBlob, fileInput.files[0] ? fileInput.files[0].name : 'demo_sample.wav');
+        const res = await fetch('/v1/watermarks', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Embed failed');
+
+        const dlRes = await fetch(`/v1/assets/${data.asset_id}/audio`);
+        markedBlob = await dlRes.blob();
+        attackedBlob = null;
+
+        const player = document.getElementById('audio-marked');
+        player.src = URL.createObjectURL(markedBlob);
+        player.style.display = 'block';
+
+        out.className = 'status-box ok';
+        out.textContent = `✓ SIGNED & WATERMARKED\nAsset:  ${data.asset_id}\nIssuer: ${issuerId}\nKey:    ${data.key_id}`;
+        document.getElementById('btn-attack').disabled = false;
+        document.getElementById('btn-verify').disabled = false;
+        document.getElementById('out-attack').textContent = 'Ready. Pick a channel attack and click "2. Apply Attack".';
+        document.getElementById('out-verify').textContent = 'Ready to verify watermarked or attacked audio.';
+      } catch (err) {
+        out.className = 'status-box err';
+        out.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runAttack() {
+      if (!markedBlob) return;
+      const out = document.getElementById('out-attack');
+      const btn = document.getElementById('btn-attack');
+      const attack = document.getElementById('pg-attack').value;
+      btn.disabled = true;
+      out.className = 'status-box';
+      out.textContent = `Applying "${attack}" channel distortion...`;
+      try {
+        const fd = new FormData();
+        fd.append('attack', attack);
+        fd.append('audio', markedBlob, 'marked.wav');
+        const res = await fetch('/v1/playground/attack', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || 'Attack failed');
+        }
+        attackedBlob = await res.blob();
+        const player = document.getElementById('audio-attacked');
+        player.src = URL.createObjectURL(attackedBlob);
+        player.style.display = 'block';
+
+        out.className = 'status-box ok';
+        out.textContent = `✓ ATTACK APPLIED (${attack.toUpperCase()})\nSize: ${(attackedBlob.size / 1024).toFixed(1)} KB\nNow click "3. Verify Attacked Audio".`;
+      } catch (err) {
+        out.className = 'status-box err';
+        out.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runVerify() {
+      const targetBlob = attackedBlob || markedBlob;
+      if (!targetBlob) return;
+      const out = document.getElementById('out-verify');
+      const btn = document.getElementById('btn-verify');
+      btn.disabled = true;
+      out.className = 'status-box';
+      out.textContent = 'Extracting 128-bit watermark & verifying Ed25519 signature...';
+      try {
+        const fd = new FormData();
+        fd.append('audio', targetBlob, attackedBlob ? 'attacked.wav' : 'marked.wav');
+        const res = await fetch('/v1/verify', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Verification failed');
+
+        const isOk = data.status === 'verified';
+        out.className = isOk ? 'status-box ok' : 'status-box err';
+        let dfLine = '';
+        if (data.deepfake) {
+          dfLine = `\nAI Voice Check:  ${data.deepfake.verdict} (spoof ${(data.deepfake.spoof_probability * 100).toFixed(1)}%)`;
+        }
+        out.textContent =
+          `${isOk ? '✓ VERIFIED PROVENANCE' : '✗ ' + data.status.toUpperCase()}\n` +
+          `Signature Valid: ${data.signature_valid}\n` +
+          `Confidence:      ${(data.confidence * 100).toFixed(1)}%\n` +
+          `Issuer:          ${data.issuer_name || 'N/A'}\n` +
+          `Asset ID:        ${data.asset_id || 'N/A'}` + dfLine;
+      } catch (err) {
+        out.className = 'status-box err';
+        out.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runDeepfakeDetect() {
+      const fileInput = document.getElementById('df-file');
+      const out = document.getElementById('out-deepfake');
+      const btn = document.getElementById('btn-deepfake');
+      const file = fileInput.files[0];
+      if (!file) {
+        out.className = 'status-box err';
+        out.textContent = 'Please select an audio file first.';
+        return;
+      }
+      btn.disabled = true;
+      out.className = 'status-box';
+      out.textContent = 'Running trained WavLM deepfake detector...';
+      try {
+        const fd = new FormData();
+        fd.append('audio', file, file.name);
+        const res = await fetch('/v1/detect-deepfake', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Detection failed');
+        const isHuman = data.verdict === 'likely_human';
+        out.className = isHuman ? 'status-box ok' : 'status-box err';
+        out.textContent =
+          `VERDICT:            ${data.verdict.toUpperCase()}\n` +
+          `Spoof Probability:  ${(data.spoof_probability * 100).toFixed(1)}%\n` +
+          `Authenticity Score: ${(data.authenticity_score * 100).toFixed(1)}%\n` +
+          `Model:              ${data.model_id}`;
+      } catch (err) {
+        out.className = 'status-box err';
+        out.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
   </script>
 </body>
 </html>

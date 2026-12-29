@@ -202,6 +202,8 @@
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('embed', this)">Embed &amp; Sign</button>
       <button class="tab-btn" onclick="switchTab('verify', this)">Verify Provenance</button>
+      <button class="tab-btn" onclick="switchTab('forensics', this)">AI Voice Forensics</button>
+      <button class="tab-btn" onclick="switchTab('apikeys', this); loadApiKeys();">API Keys</button>
       <button class="tab-btn" onclick="switchTab('issuers', this)">Issuers &amp; Keys</button>
       <button class="tab-btn" onclick="switchTab('audit', this)">Assets &amp; Audit Log</button>
     </div>
@@ -255,6 +257,59 @@
           <h2>Verification Verdict</h2>
           <p class="sub">Fail-closed verification result with explicit provenance boundaries.</p>
           <div id="verify-result" style="color:var(--muted);font-size:0.88rem;">Upload an audio file to verify.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI VOICE FORENSICS PANEL (LIVE MIC + UPLOAD) -->
+    <section id="panel-forensics" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Live AI Voice / Deepfake Forensics</h2>
+          <p class="sub">Record your own voice live or upload any audio clip to test your trained WavLM deepfake detector (no watermark required).</p>
+          <div class="btn-row" style="margin-bottom:14px;">
+            <button class="btn" id="btn-mic-start" onclick="startMicRecording()">Record Mic (4s)</button>
+            <span id="mic-status" style="font-size:0.84rem;color:var(--muted);align-self:center;"></span>
+          </div>
+          <div class="dropzone" onclick="document.getElementById('forensic-file').click()">
+            <strong id="forensic-file-label">Or click to upload any WAV / audio file</strong>
+            <small>Analyzed by trained tracemark-deepfake-v1 WavLM neural model</small>
+            <input type="file" id="forensic-file" accept="audio/*" style="display:none" onchange="onForensicFileChange(this)" />
+          </div>
+          <button class="btn" onclick="runForensicUpload()">Run AI Voice Analysis</button>
+          <div id="forensic-error" style="color:#f87171;font-size:0.84rem;margin-top:10px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Forensic AI Verdict</h2>
+          <p class="sub">Passive acoustic artifact analysis from your trained neural model.</p>
+          <div id="forensic-result" style="color:var(--muted);font-size:0.88rem;">Record your mic or upload an audio clip to analyze.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMER API KEYS PANEL -->
+    <section id="panel-apikeys" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Mint Customer API Key</h2>
+          <p class="sub">Generate scoped <code>tm_live_...</code> keys for customer SDK &amp; REST API integration.</p>
+          <label for="ak-name">Key Label</label>
+          <input id="ak-name" placeholder="e.g. Acme Voice Production" value="Production Key" />
+          <label for="ak-plan">Plan Tier</label>
+          <select id="ak-plan">
+            <option value="developer">Developer (100 min/mo)</option>
+            <option value="growth" selected>Growth ($199/mo · 2,500 min/mo)</option>
+            <option value="scale">Scale ($999/mo · 20,000 min/mo)</option>
+          </select>
+          <button class="btn" onclick="mintApiKey()">Generate API Key</button>
+          <div id="ak-created" style="margin-top:14px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Active API Keys</h2>
+          <p class="sub">Revoke compromised keys instantly.</p>
+          <div id="ak-list" style="color:var(--muted);font-size:0.88rem;">Loading keys...</div>
         </div>
       </div>
     </section>
@@ -560,11 +615,28 @@
 
       const cls = data.status === 'verified' ? 'verified' : (data.status === 'not_detected' ? 'neutral' : 'failed');
       const color = data.status === 'verified' ? '#34d399' : (data.status === 'not_detected' ? '#fbbf24' : '#f87171');
+      let dfHtml = '';
+      if (data.deepfake) {
+        const spoofPct = (data.deepfake.spoof_probability * 100).toFixed(1);
+        const dfColor = data.deepfake.verdict === 'likely_human' ? '#34d399' : '#f87171';
+        dfHtml = `
+          <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);">
+            <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;">Layer 2 · Passive AI Voice Detector</div>
+            <div style="font-weight:700;color:${dfColor};margin-top:2px;">${data.deepfake.verdict.replace('_', ' ').toUpperCase()} (${spoofPct}% AI spoof)</div>
+            <div style="height:6px;background:#0b0f19;border-radius:99px;margin-top:8px;overflow:hidden;">
+              <div style="height:100%;width:${spoofPct}%;background:${dfColor};"></div>
+            </div>
+          </div>`;
+      }
+      const certBtn = data.asset_id
+        ? `<div style="margin-top:14px;"><a class="btn secondary" style="text-decoration:none;display:inline-block;" target="_blank" href="/v1/assets/${data.asset_id}/certificate">Open Printable Certificate (PDF) &rarr;</a></div>`
+        : '';
       document.getElementById('verify-result').innerHTML = `
         <div class="verdict ${cls}">
           <div class="verdict-title" style="color:${color};">${data.status.replace('_', ' ')}</div>
           <div style="font-size:0.84rem;color:var(--muted);">Watermark detected: ${data.watermark_detected ? 'Yes' : 'No'} | Confidence: ${data.confidence ?? '—'}</div>
         </div>
+        ${dfHtml}
         <div class="kv">
           <div class="k">Issuer</div><div class="v">${data.issuer_name || '—'} ${data.issuer_id ? `(${data.issuer_id})` : ''}</div>
           <div class="k">Signing Key</div><div class="v">${data.key_id || '—'}</div>
@@ -572,9 +644,126 @@
           <div class="k">Ed25519 Proof</div><div class="v">${data.signature_valid === true ? 'Valid' : data.signature_valid === false ? 'Invalid / Revoked' : '—'}</div>
           <div class="k">128-bit Payload</div><div class="v">${data.payload_hex || '—'}</div>
         </div>
+        ${certBtn}
         ${data.limitations?.length ? `<ul class="notice">${data.limitations.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
       `;
       await refreshAll();
+    }
+
+    // --- Live Mic Recorder + Forensic AI Voice Analysis ---
+    function onForensicFileChange(input) {
+      if (input.files[0]) document.getElementById('forensic-file-label').textContent = input.files[0].name;
+    }
+
+    async function runForensicUpload() {
+      const f = document.getElementById('forensic-file').files[0];
+      const errEl = document.getElementById('forensic-error');
+      errEl.textContent = '';
+      if (!f) { errEl.textContent = 'Select an audio file first.'; return; }
+      await analyzeForensicBlob(f);
+    }
+
+    async function analyzeForensicBlob(blob) {
+      const out = document.getElementById('forensic-result');
+      out.textContent = 'Running trained WavLM deepfake detector...';
+      const fd = new FormData();
+      fd.append('audio', blob, blob.name || 'mic_recording.wav');
+      const res = await fetch('/v1/detect-deepfake', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('forensic-error').textContent = data.detail || 'Analysis failed'; return; }
+      const spoofPct = (data.spoof_probability * 100).toFixed(1);
+      const authPct = (data.authenticity_score * 100).toFixed(1);
+      const isHuman = data.verdict === 'likely_human';
+      const color = isHuman ? '#34d399' : '#f87171';
+      out.innerHTML = `
+        <div class="verdict ${isHuman ? 'verified' : 'failed'}">
+          <div class="verdict-title" style="color:${color};">${data.verdict.replace('_', ' ')}</div>
+          <div style="font-size:0.84rem;color:var(--muted);">Spoof Probability: ${spoofPct}% | Authenticity Score: ${authPct}%</div>
+          <div style="height:8px;background:#0b0f19;border-radius:99px;margin-top:10px;overflow:hidden;">
+            <div style="height:100%;width:${spoofPct}%;background:${color};"></div>
+          </div>
+        </div>
+        <div class="kv">
+          <div class="k">Model</div><div class="v">${data.model_id}</div>
+          <div class="k">Raw Scores</div><div class="v">${JSON.stringify(data.raw_scores)}</div>
+        </div>
+      `;
+    }
+
+    async function startMicRecording() {
+      const statusEl = document.getElementById('mic-status');
+      const btn = document.getElementById('btn-mic-start');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        btn.disabled = true;
+        statusEl.textContent = 'Recording 4 seconds... speak now!';
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        const source = audioCtx.createMediaStreamSource(stream);
+        const proc = audioCtx.createScriptProcessor(4096, 1, 1);
+        const chunks = [];
+        proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        source.connect(proc);
+        proc.connect(audioCtx.destination);
+        await new Promise(r => setTimeout(r, 4000));
+        proc.disconnect();
+        source.disconnect();
+        stream.getTracks().forEach(t => t.stop());
+        const total = chunks.reduce((a, b) => a + b.length, 0);
+        const samples = new Float32Array(total);
+        let offset = 0;
+        for (const ch of chunks) { samples.set(ch, offset); offset += ch.length; }
+        const wavBlob = encodePcmWav(samples, audioCtx.sampleRate);
+        statusEl.textContent = 'Analyzing recording...';
+        await analyzeForensicBlob(wavBlob);
+        statusEl.textContent = 'Done!';
+      } catch (err) {
+        statusEl.textContent = `Mic error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function encodePcmWav(samples, sr) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const v = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); ws(8, 'WAVE');
+      ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      ws(36, 'data'); v.setUint32(40, samples.length * 2, true);
+      for (let i = 0; i < samples.length; i++) {
+        v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    // --- Customer API Keys ---
+    async function mintApiKey() {
+      const name = document.getElementById('ak-name').value || 'Production Key';
+      const plan = document.getElementById('ak-plan').value;
+      const res = await fetch(`/v1/api-keys?name=${encodeURIComponent(name)}&plan=${encodeURIComponent(plan)}`, { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('ak-created').innerHTML = `
+        <div class="verdict verified">
+          <div style="font-size:0.8rem;color:#34d399;font-weight:700;">COPY THIS SECRET KEY NOW (SHOWN ONCE)</div>
+          <div style="font-family:var(--mono);font-size:0.82rem;margin-top:6px;word-break:break-all;">${data.token}</div>
+        </div>`;
+      await loadApiKeys();
+    }
+
+    async function loadApiKeys() {
+      const res = await fetch('/v1/api-keys');
+      const keys = await res.json();
+      const el = document.getElementById('ak-list');
+      if (!keys.length) { el.textContent = 'No customer API keys minted yet.'; return; }
+      el.innerHTML = `<table><thead><tr><th>Name</th><th>Prefix</th><th>Plan</th><th>Status</th><th></th></tr></thead><tbody>` +
+        keys.map(k => `<tr><td>${k.name}</td><td class="mono">${k.prefix}</td><td>${k.plan}</td><td>${k.status}</td><td>${k.status === 'active' ? `<button class="btn danger sm" onclick="revokeApiKey('${k.key_id}')">Revoke</button>` : '—'}</td></tr>`).join('') +
+        `</tbody></table>`;
+    }
+
+    async function revokeApiKey(keyId) {
+      await fetch(`/v1/api-keys/${keyId}`, { method: 'DELETE' });
+      await loadApiKeys();
     }
 
     refreshAll();
