@@ -458,6 +458,7 @@ def get_asset_certificate(request: Request, asset_id: str):
     claim = manifest["claim"]
     issuer = manifest["issuer"]
     sig = manifest["signature"]
+    sig_hex = sig.get("signature_hex") or sig.get("value_hex") or sig.get("hex") or str(sig)
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -495,7 +496,7 @@ def get_asset_certificate(request: Request, asset_id: str):
       <div class="k">Watermark Engine</div><div class="v">{claim['model_version']}</div>
       <div class="k">128-bit Payload</div><div class="v">{claim['payload_hex']}</div>
       <div class="k">Content SHA-256</div><div class="v">{claim['content_sha256']}</div>
-      <div class="k">Ed25519 Signature</div><div class="v">{sig['value_hex']}</div>
+      <div class="k">Ed25519 Signature</div><div class="v">{sig_hex}</div>
     </div>
     <div class="foot">
       <span>Schema: {manifest['schema']}</span>
