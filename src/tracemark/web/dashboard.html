@@ -203,7 +203,9 @@
       <button class="tab-btn active" onclick="switchTab('embed', this)">Embed &amp; Sign</button>
       <button class="tab-btn" onclick="switchTab('verify', this)">Verify Provenance</button>
       <button class="tab-btn" onclick="switchTab('forensics', this)">AI Voice Forensics</button>
+      <button class="tab-btn" onclick="switchTab('batch', this)">Batch Verify</button>
       <button class="tab-btn" onclick="switchTab('apikeys', this); loadApiKeys();">API Keys</button>
+      <button class="tab-btn" onclick="switchTab('compliance', this); loadCompliance();">EU AI Act &amp; Usage</button>
       <button class="tab-btn" onclick="switchTab('issuers', this)">Issuers &amp; Keys</button>
       <button class="tab-btn" onclick="switchTab('audit', this)">Assets &amp; Audit Log</button>
     </div>
@@ -284,6 +286,40 @@
           <h2>Forensic AI Verdict</h2>
           <p class="sub">Passive acoustic artifact analysis from your trained neural model.</p>
           <div id="forensic-result" style="color:var(--muted);font-size:0.88rem;">Record your mic or upload an audio clip to analyze.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BATCH VERIFICATION PANEL -->
+    <section id="panel-batch" class="panel">
+      <div class="card">
+        <h2>Batch Audio Verification &amp; Forensics</h2>
+        <p class="sub">Upload up to 20 audio files at once to verify Ed25519 provenance and run passive WavLM deepfake detection across your entire catalog.</p>
+        <div class="dropzone" onclick="document.getElementById('batch-files').click()">
+          <strong id="batch-files-label">Click to select multiple WAV files (up to 20)</strong>
+          <small>Processes all files through Layer 1 (Watermark) + Layer 2 (AI Voice Detector)</small>
+          <input type="file" id="batch-files" accept="audio/*" multiple style="display:none" onchange="onBatchFilesChange(this)" />
+        </div>
+        <button class="btn" onclick="runBatchVerify()">Run Batch Verification</button>
+        <div id="batch-result" style="margin-top:18px;color:var(--muted);font-size:0.88rem;">No batch run yet.</div>
+      </div>
+    </section>
+
+    <!-- EU AI ACT & USAGE ANALYTICS PANEL -->
+    <section id="panel-compliance" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>EU AI Act Article 50 Readiness</h2>
+          <p class="sub">Live machine-readable compliance controls for synthetic audio disclosure &amp; provenance.</p>
+          <div id="compliance-box" style="color:var(--muted);font-size:0.88rem;">Loading compliance report...</div>
+          <div style="margin-top:14px;">
+            <a class="btn secondary" style="text-decoration:none;display:inline-block;" target="_blank" href="/v1/compliance/eu-ai-act">Export Compliance JSON &rarr;</a>
+          </div>
+        </div>
+        <div class="card">
+          <h2>SaaS Usage &amp; Telemetry</h2>
+          <p class="sub">Live API key metering, engine status, and platform throughput.</p>
+          <div id="usage-box" style="color:var(--muted);font-size:0.88rem;">Loading usage telemetry...</div>
         </div>
       </div>
     </section>
@@ -675,6 +711,24 @@
       const authPct = (data.authenticity_score * 100).toFixed(1);
       const isHuman = data.verdict === 'likely_human';
       const color = isHuman ? '#34d399' : '#f87171';
+      let timelineHtml = '';
+      if (data.timeline && data.timeline.length) {
+        timelineHtml = `
+          <div style="margin-top:14px;">
+            <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">Temporal Deepfake Localization (Per-Window AI Probability)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${data.timeline.map(seg => {
+                const p = (seg.spoof_probability * 100).toFixed(0);
+                const c = seg.spoof_probability >= 0.6 ? '#f87171' : (seg.spoof_probability <= 0.4 ? '#34d399' : '#fbbf24');
+                return `<div style="display:grid;grid-template-columns:92px 1fr 44px;gap:8px;align-items:center;font-size:0.76rem;font-family:var(--mono);">
+                  <span style="color:var(--muted);">${seg.start_sec.toFixed(1)}s–${seg.end_sec.toFixed(1)}s</span>
+                  <div style="height:8px;background:#0b0f19;border-radius:99px;overflow:hidden;"><div style="height:100%;width:${p}%;background:${c};"></div></div>
+                  <span style="color:${c};text-align:right;">${p}%</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
       out.innerHTML = `
         <div class="verdict ${isHuman ? 'verified' : 'failed'}">
           <div class="verdict-title" style="color:${color};">${data.verdict.replace('_', ' ')}</div>
@@ -683,6 +737,7 @@
             <div style="height:100%;width:${spoofPct}%;background:${color};"></div>
           </div>
         </div>
+        ${timelineHtml}
         <div class="kv">
           <div class="k">Model</div><div class="v">${data.model_id}</div>
           <div class="k">Raw Scores</div><div class="v">${JSON.stringify(data.raw_scores)}</div>
@@ -764,6 +819,55 @@
     async function revokeApiKey(keyId) {
       await fetch(`/v1/api-keys/${keyId}`, { method: 'DELETE' });
       await loadApiKeys();
+    }
+
+    // --- Batch Verification ---
+    function onBatchFilesChange(input) {
+      document.getElementById('batch-files-label').textContent = `${input.files.length} file(s) selected`;
+    }
+
+    async function runBatchVerify() {
+      const files = document.getElementById('batch-files').files;
+      const out = document.getElementById('batch-result');
+      if (!files.length) { out.textContent = 'Select at least one audio file first.'; return; }
+      out.textContent = `Verifying ${files.length} file(s)...`;
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f, f.name);
+      const res = await fetch('/v1/verify/batch', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) { out.textContent = `Error: ${data.detail || 'Batch failed'}`; return; }
+      out.innerHTML = `
+        <div style="margin-bottom:12px;font-weight:600;">Total: ${data.total} | Verified: <span style="color:#34d399">${data.verified}</span> | Not Detected: <span style="color:#fbbf24">${data.not_detected}</span> | Failed: <span style="color:#f87171">${data.failed}</span></div>
+        <table><thead><tr><th>File</th><th>Provenance</th><th>Issuer</th><th>AI Voice Check</th></tr></thead><tbody>` +
+        data.results.map(r => {
+          if (r.error) return `<tr><td>${r.filename}</td><td colspan="3" style="color:#f87171">${r.error}</td></tr>`;
+          const v = r.verdict;
+          const df = v.deepfake ? `${v.deepfake.verdict} (${(v.deepfake.spoof_probability*100).toFixed(0)}%)` : '—';
+          return `<tr><td>${r.filename}</td><td class="mono">${v.status}</td><td>${v.issuer_name || '—'}</td><td class="mono">${df}</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+
+    // --- EU AI Act & Usage ---
+    async function loadCompliance() {
+      const [cRes, uRes] = await Promise.all([fetch('/v1/compliance/eu-ai-act'), fetch('/v1/usage')]);
+      const comp = await cRes.json();
+      const usage = await uRes.json();
+      const ctrl = comp.controls;
+      document.getElementById('compliance-box').innerHTML = `
+        <div class="kv">
+          <div class="k">Regulation</div><div class="v">${comp.regulation}</div>
+          <div class="k">Watermarking</div><div class="v">${ctrl.imperceptible_watermarking.enabled ? '✓ Active' : 'Disabled'} (${ctrl.imperceptible_watermarking.engine})</div>
+          <div class="k">Provenance Crypto</div><div class="v">✓ ${ctrl.cryptographic_provenance.algorithm} + Instant Revocation</div>
+          <div class="k">Deepfake AI</div><div class="v">${ctrl.passive_deepfake_detection.enabled ? '✓ Active (' + ctrl.passive_deepfake_detection.model_id + ')' : 'Not Configured'}</div>
+          <div class="k">Audit Trail</div><div class="v">${ctrl.audit_trail.append_only_events} events · ${ctrl.audit_trail.signed_assets} assets</div>
+        </div>`;
+      document.getElementById('usage-box').innerHTML = `
+        <div class="kv">
+          <div class="k">Active API Keys</div><div class="v">${usage.active_api_keys} / ${usage.total_api_keys}</div>
+          <div class="k">Metered Requests</div><div class="v">${usage.metered_api_requests}</div>
+          <div class="k">Watermark Engine</div><div class="v">${usage.watermark_engine}</div>
+          <div class="k">Deepfake Model</div><div class="v">${usage.deepfake_model_id || 'Unconfigured'}</div>
+        </div>`;
     }
 
     refreshAll();
