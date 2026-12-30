@@ -11,6 +11,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from tracemark.application.ports import DeepfakeDetector, WatermarkEngine
 from tracemark.application.services import TraceMarkService
 from tracemark.core.config import Settings, get_settings
+from tracemark.ecosystem.voiceprint import VoiceprintRegistry
+from tracemark.http_api.v1.ecosystem_routes import router as ecosystem_router
 from tracemark.http_api.v1.routes import router as v1_router
 from tracemark.infrastructure.ml.deepfake_detector import UnconfiguredDeepfakeDetector
 from tracemark.infrastructure.ml.dsp_engine import SpreadSpectrumWatermarkEngine
@@ -20,6 +22,7 @@ from tracemark.infrastructure.storage.local import LocalObjectStore
 
 DASHBOARD_HTML = Path(__file__).parent / "web" / "dashboard.html"
 LANDING_HTML = Path(__file__).parent / "web" / "landing.html"
+ECOSYSTEM_HTML = Path(__file__).parent / "web" / "ecosystem.html"
 
 
 def _build_engine(settings: Settings) -> WatermarkEngine:
@@ -83,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.model_configured = engine.is_ready
     app.state.service = service
     app.state.jobs = {}
+    app.state.voiceprints = VoiceprintRegistry()
     rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
     @app.middleware("http")
@@ -129,6 +133,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await call_next(request)
 
     app.include_router(v1_router, prefix=cfg.api_v1_prefix)
+    app.include_router(ecosystem_router, prefix=cfg.api_v1_prefix)
 
     @app.get("/", response_class=HTMLResponse)
     def root():
@@ -141,6 +146,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if DASHBOARD_HTML.exists():
             return HTMLResponse(DASHBOARD_HTML.read_text(encoding="utf-8"))
         return HTMLResponse("<h1>TraceMark Dashboard</h1><p>Dashboard template not found.</p>")
+
+    @app.get("/ecosystem", response_class=HTMLResponse)
+    def ecosystem_soc():
+        if ECOSYSTEM_HTML.exists():
+            return HTMLResponse(ECOSYSTEM_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse("<h1>TraceMark Voice AI SOC</h1><p>Ecosystem template not found.</p>")
 
     return app
 
