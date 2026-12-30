@@ -122,6 +122,31 @@
         <div class="verdict-box" id="fx-out" style="margin-top:14px;">Upload an audio clip to inspect acoustic forensics.</div>
       </div>
     </div>
+
+    <!-- INCIDENT QUEUE & VOICE PRIVACY / CALL ANALYTICS -->
+    <div class="grid-2">
+      <div class="card">
+        <h2>4. Security Incident Triage Queue</h2>
+        <p class="sub">Persisted SQLite incident tickets auto-opened whenever the Voice Firewall blocks or quarantines a threat.</p>
+        <button class="btn secondary" onclick="loadIncidents()">Refresh Incidents</button>
+        <div id="inc-list" style="margin-top:12px;color:var(--muted);font-size:0.84rem;">Loading incidents...</div>
+      </div>
+
+      <div class="card">
+        <h2>5. Voice Anonymizer &amp; Social Engineering Scanner</h2>
+        <p class="sub">De-identify speaker voiceprints (HIPAA/whistleblower privacy) or scan call audio + transcript for BEC/wire-fraud patterns.</p>
+        <label>Audio Clip (WAV)</label>
+        <input type="file" id="priv-file" accept="audio/*" />
+        <label>Optional Call Transcript (for BEC / OTP Fraud Scan)</label>
+        <input id="priv-transcript" placeholder="e.g. This is the CEO, send an urgent wire transfer within 15 minutes..." />
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn" onclick="runAnonymize()">Anonymize Voice (WAV)</button>
+          <button class="btn secondary" onclick="runCallAnalytics()">Scan Call &amp; Fraud Risk</button>
+        </div>
+        <audio id="anon-audio" controls style="display:none;width:100%;margin-top:12px;"></audio>
+        <div class="verdict-box" id="priv-out" style="margin-top:12px;min-height:80px;">Upload audio to anonymize or analyze call dynamics.</div>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -185,7 +210,50 @@
       out.textContent = JSON.stringify(data, null, 2);
     }
 
+    async function loadIncidents() {
+      const res = await fetch('/v1/incidents');
+      const list = await res.json();
+      const el = document.getElementById('inc-list');
+      if (!list.length) { el.textContent = 'No security incidents recorded yet.'; return; }
+      el.innerHTML = `<table><thead><tr><th>ID</th><th>Severity</th><th>Risk</th><th>Status</th><th></th></tr></thead><tbody>` +
+        list.map(i => `<tr><td style="font-family:var(--mono);">${i.incident_id}</td><td>${i.severity.toUpperCase()}</td><td>${i.risk_score}/100</td><td>${i.status}</td><td>${i.status === 'open' ? `<button class="btn secondary" style="padding:4px 8px;font-size:0.74rem;" onclick="resolveInc('${i.incident_id}')">Resolve</button>` : '✓'}</td></tr>`).join('') +
+        `</tbody></table>`;
+    }
+
+    async function resolveInc(id) {
+      await fetch(`/v1/incidents/${id}?status=resolved`, { method: 'PATCH' });
+      await loadIncidents();
+    }
+
+    async function runAnonymize() {
+      const f = document.getElementById('priv-file').files[0];
+      const out = document.getElementById('priv-out');
+      if (!f) { out.textContent = 'Select an audio file first.'; return; }
+      out.textContent = 'De-identifying speaker voiceprint...';
+      const fd = new FormData();
+      fd.append('pitch_factor', '1.18');
+      fd.append('audio', f, f.name);
+      const res = await fetch('/v1/privacy/anonymize', { method: 'POST', body: fd });
+      const blob = await res.blob();
+      const player = document.getElementById('anon-audio');
+      player.src = URL.createObjectURL(blob);
+      player.style.display = 'block';
+      out.textContent = `✓ Speaker voice anonymized (${(blob.size/1024).toFixed(1)} KB WAV). Play above to verify.`;
+    }
+
+    async function runCallAnalytics() {
+      const f = document.getElementById('priv-file').files[0];
+      const out = document.getElementById('priv-out');
+      if (!f) { out.textContent = 'Select an audio file first.'; return; }
+      const fd = new FormData();
+      fd.append('transcript', document.getElementById('priv-transcript').value || '');
+      fd.append('audio', f, f.name);
+      const res = await fetch('/v1/analytics/call', { method: 'POST', body: fd });
+      out.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
     loadVoiceprints();
+    loadIncidents();
   </script>
 </body>
 </html>

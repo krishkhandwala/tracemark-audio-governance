@@ -96,3 +96,37 @@ def test_forensics_voiceprint_firewall_and_websocket(tmp_path):
         assert msg["chunk"] == 1
         assert msg["action"] == "BLOCK"
         assert msg["spoof_probability"] == 0.95
+
+    # 5. Persisted Security Incident Auto-Created by BLOCK
+    incidents = client.get("/v1/incidents").json()
+    assert len(incidents) >= 1
+    inc_id = incidents[0]["incident_id"]
+    resolved = client.patch(f"/v1/incidents/{inc_id}?status=resolved&analyst_notes=Confirmed+clone").json()
+    assert resolved["status"] == "resolved"
+    assert resolved["analyst_notes"] == "Confirmed clone"
+
+    # 6. Voice Privacy Anonymizer & PII Redactor
+    anon = client.post(
+        "/v1/privacy/anonymize",
+        data={"pitch_factor": "1.2"},
+        files={"audio": ("vip.wav", wav, "audio/wav")},
+    )
+    assert anon.status_code == 200
+    assert len(anon.content) > 44
+
+    redacted = client.post(
+        "/v1/privacy/redact",
+        data={"start_sec": "0.2", "end_sec": "0.8", "mode": "bleep"},
+        files={"audio": ("pii.wav", wav, "audio/wav")},
+    )
+    assert redacted.status_code == 200
+    assert len(redacted.content) > 44
+
+    # 7. Call Analytics & Social Engineering Fraud Scanner
+    call_res = client.post(
+        "/v1/analytics/call",
+        data={"transcript": "This is the CEO, please send an urgent wire transfer within 15 minutes and do not tell anyone."},
+        files={"audio": ("call.wav", wav, "audio/wav")},
+    ).json()
+    assert call_res["social_engineering_risk_score"] >= 70
+    assert len(call_res["fraud_signals"]) >= 3

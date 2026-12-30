@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from tracemark.application.ports import DeepfakeDetector, WatermarkEngine
 from tracemark.application.services import TraceMarkService
 from tracemark.core.config import Settings, get_settings
+from tracemark.ecosystem.incidents import IncidentRepository
 from tracemark.ecosystem.voiceprint import VoiceprintRegistry
 from tracemark.http_api.v1.ecosystem_routes import router as ecosystem_router
 from tracemark.http_api.v1.routes import router as v1_router
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.service = service
     app.state.jobs = {}
     app.state.voiceprints = VoiceprintRegistry()
+    app.state.incidents = IncidentRepository(cfg.database_path)
     rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
     @app.middleware("http")

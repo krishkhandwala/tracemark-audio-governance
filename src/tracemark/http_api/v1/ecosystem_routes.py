@@ -1,9 +1,12 @@
 """TraceMark Voice AI Ecosystem API routes (/v1/firewall, /v1/voiceprints, /v1/forensics, /v1/stream/guard)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 
+from tracemark.ecosystem.anonymizer import anonymize_speaker_voice, redact_audio_spans
+from tracemark.ecosystem.call_analytics import analyze_call_dynamics
 from tracemark.ecosystem.forensics import analyze_audio_forensics
+from tracemark.ecosystem.incidents import IncidentRepository
 from tracemark.ecosystem.voice_firewall import BUILTIN_POLICIES, evaluate_voice_firewall
 from tracemark.ecosystem.voiceprint import VoiceprintRegistry
 
@@ -27,6 +30,14 @@ def _voiceprints(request: Request) -> VoiceprintRegistry:
         reg = VoiceprintRegistry()
         request.app.state.voiceprints = reg
     return reg
+
+
+def _incidents(request: Request) -> IncidentRepository:
+    repo = getattr(request.app.state, "incidents", None)
+    if repo is None:
+        repo = IncidentRepository(request.app.state.settings.database_path)
+        request.app.state.incidents = repo
+    return repo
 
 
 # --- Deep Audio Forensics Lab ---
@@ -164,13 +175,110 @@ async def evaluate_firewall(
         forensics=forensics,
         voiceprint=vp_dict,
     )
+    incident = None
+    if decision["action"] in {"BLOCK", "QUARANTINE"}:
+        incident = _incidents(request).create_incident(
+            title=f"{decision['action']}: {audio.filename or 'audio'} ({policy_id})",
+            action=decision["action"],
+            risk_score=decision["risk_score"],
+            policy_id=policy_id,
+            triggered_rules=decision["triggered_rules"],
+            forensics=forensics,
+        )
     return {
         "decision": decision,
+        "incident": incident,
         "forensics": forensics,
         "verification": verification_dict,
         "deepfake": deepfake_dict,
         "voiceprint": vp_dict,
     }
+
+
+# --- Security Incident & Case Management ---
+
+
+@router.get("/incidents")
+def list_incidents(request: Request, status: str | None = None, limit: int = 50):
+    return _incidents(request).list_incidents(status=status, limit=limit)
+
+
+@router.get("/incidents/{incident_id}")
+def get_incident(request: Request, incident_id: str):
+    inc = _incidents(request).get_incident(incident_id)
+    if not inc:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return inc
+
+
+@router.patch("/incidents/{incident_id}")
+def update_incident(
+    request: Request,
+    incident_id: str,
+    status: str | None = None,
+    analyst_notes: str | None = None,
+):
+    inc = _incidents(request).update_incident(incident_id, status=status, analyst_notes=analyst_notes)
+    if not inc:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return inc
+
+
+# --- Voice Privacy, PII Redaction & Speaker Anonymizer ---
+
+
+@router.post("/privacy/anonymize")
+async def privacy_anonymize(
+    request: Request,
+    pitch_factor: float = Form(1.18),
+    audio: UploadFile = File(...),
+):
+    content = await audio.read(request.app.state.settings.max_upload_bytes + 1)
+    try:
+        out = anonymize_speaker_voice(content, pitch_factor=pitch_factor)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=out,
+        media_type="audio/wav",
+        headers={"Content-Disposition": 'attachment; filename="anonymized.wav"'},
+    )
+
+
+@router.post("/privacy/redact")
+async def privacy_redact(
+    request: Request,
+    start_sec: float = Form(0.0),
+    end_sec: float = Form(1.0),
+    mode: str = Form("bleep"),
+    audio: UploadFile = File(...),
+):
+    content = await audio.read(request.app.state.settings.max_upload_bytes + 1)
+    try:
+        out = redact_audio_spans(content, spans=[(start_sec, end_sec)], mode=mode)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=out,
+        media_type="audio/wav",
+        headers={"Content-Disposition": 'attachment; filename="redacted.wav"'},
+    )
+
+
+# --- Call Analytics & Social Engineering Risk Scanner ---
+
+
+@router.post("/analytics/call")
+async def call_analytics(
+    request: Request,
+    transcript: str | None = Form(default=None),
+    audio: UploadFile = File(...),
+):
+    content = await audio.read(request.app.state.settings.max_upload_bytes + 1)
+    try:
+        return analyze_call_dynamics(content, transcript=transcript)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Call analytics failed: {exc}") from exc
 
 
 # --- Real-Time Streaming WebSocket Call Guard ---
