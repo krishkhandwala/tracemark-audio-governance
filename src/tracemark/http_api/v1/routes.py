@@ -447,6 +447,62 @@ def revoke_api_key(request: Request, key_id: str):
     return {"revoked": True, "key_id": key_id}
 
 
+@router.get("/usage")
+def get_usage_analytics(request: Request):
+    """Live SaaS usage metering & platform telemetry."""
+    stats = _service(request).get_stats()
+    keys: dict = getattr(request.app.state, "customer_api_keys", {})
+    active_keys = [k for k in keys.values() if k.get("status") == "active"]
+    total_key_requests = sum(int(k.get("requests_count", 0)) for k in keys.values())
+    df_det = getattr(request.app.state, "deepfake_detector", None)
+    return {
+        "stats": stats,
+        "active_api_keys": len(active_keys),
+        "total_api_keys": len(keys),
+        "metered_api_requests": total_key_requests,
+        "watermark_engine": request.app.state.engine.engine_name,
+        "deepfake_detector_ready": bool(df_det and df_det.is_ready),
+        "deepfake_model_id": df_det.model_id if df_det else None,
+    }
+
+
+@router.get("/compliance/eu-ai-act")
+def eu_ai_act_compliance_summary(request: Request):
+    """Machine-readable EU AI Act Article 50 audio provenance readiness report."""
+    from datetime import datetime, timezone
+
+    stats = _service(request).get_stats()
+    df_det = getattr(request.app.state, "deepfake_detector", None)
+    return {
+        "regulation": "EU AI Act — Article 50 (Transparency Obligations for Synthetic Audio)",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "controls": {
+            "imperceptible_watermarking": {
+                "enabled": request.app.state.engine.is_ready,
+                "engine": request.app.state.engine.engine_name,
+                "model_version": request.app.state.engine.model_version,
+                "payload_bits": 128,
+            },
+            "cryptographic_provenance": {
+                "algorithm": "Ed25519",
+                "key_rotation_supported": True,
+                "instant_key_revocation_supported": True,
+                "portable_manifest_export": True,
+            },
+            "passive_deepfake_detection": {
+                "enabled": bool(df_det and df_det.is_ready),
+                "model_id": df_det.model_id if df_det else None,
+                "temporal_localization": True,
+            },
+            "audit_trail": {
+                "append_only_events": stats.get("audit_events", 0),
+                "signed_assets": stats.get("assets", 0),
+                "registered_issuers": stats.get("issuers", 0),
+            },
+        },
+    }
+
+
 @router.get("/assets/{asset_id}/certificate")
 def get_asset_certificate(request: Request, asset_id: str):
     """Printable HTML Cryptographic Provenance Certificate for compliance & customers."""

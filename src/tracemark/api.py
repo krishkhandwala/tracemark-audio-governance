@@ -107,13 +107,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def bearer_auth_middleware(request: Request, call_next):
         expected = cfg.api_key
         path = request.url.path
+        customer_keys: dict = getattr(app.state, "customer_api_keys", {})
+        auth = request.headers.get("authorization", "")
+        token = auth[7:] if auth.lower().startswith("bearer ") else ""
+
+        # Track usage if a minted customer API key is supplied
+        matched_customer_key = None
+        if token:
+            for rec in customer_keys.values():
+                if rec.get("status") == "active" and hmac.compare_digest(token, rec.get("token", "")):
+                    matched_customer_key = rec
+                    rec["requests_count"] = rec.get("requests_count", 0) + 1
+                    break
+
         if expected and path.startswith(cfg.api_v1_prefix) and path not in {
             f"{cfg.api_v1_prefix}/health",
             f"{cfg.api_v1_prefix}/model",
         }:
-            auth = request.headers.get("authorization", "")
-            token = auth[7:] if auth.lower().startswith("bearer ") else ""
-            if not hmac.compare_digest(token, expected):
+            if not matched_customer_key and not hmac.compare_digest(token, expected):
                 return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key"})
         return await call_next(request)
 
