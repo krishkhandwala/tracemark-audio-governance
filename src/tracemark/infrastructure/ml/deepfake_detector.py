@@ -83,10 +83,9 @@ class HuggingFaceDeepfakeDetector:
             mono = mono[:max_samples]
         return mono
 
-    def analyze(self, audio: bytes) -> DeepfakeResult:
+    def _score_waveform(self, waveform: np.ndarray) -> tuple[float, dict[str, float]]:
         import torch
 
-        waveform = self._load_16k_mono(audio)
         inputs = self.feature_extractor(
             waveform,
             sampling_rate=self.TARGET_SR,
@@ -116,8 +115,37 @@ class HuggingFaceDeepfakeDetector:
         if spoof_prob is None and human_prob is not None:
             spoof_prob = round(1.0 - human_prob, 4)
         elif spoof_prob is None:
-            # Fallback for generic LABEL_0 / LABEL_1 models (convention: index 1 = spoof)
             spoof_prob = round(float(probs[1]) if len(probs) > 1 else float(probs[0]), 4)
+
+        return spoof_prob, raw_scores
+
+    def analyze(self, audio: bytes) -> DeepfakeResult:
+        waveform = self._load_16k_mono(audio)
+        spoof_prob, raw_scores = self._score_waveform(waveform)
+
+        # Temporal sliding-window localization (2.0s windows, 1.5s hop) to pinpoint spliced deepfakes
+        win = int(self.TARGET_SR * 2.0)
+        hop = int(self.TARGET_SR * 1.5)
+        timeline: list[dict[str, float]] = []
+        if len(waveform) >= win:
+            for start in range(0, len(waveform) - win + 1, hop):
+                seg = waveform[start : start + win]
+                seg_spoof, _ = self._score_waveform(seg)
+                timeline.append(
+                    {
+                        "start_sec": round(start / self.TARGET_SR, 2),
+                        "end_sec": round((start + win) / self.TARGET_SR, 2),
+                        "spoof_probability": seg_spoof,
+                    }
+                )
+        else:
+            timeline.append(
+                {
+                    "start_sec": 0.0,
+                    "end_sec": round(len(waveform) / self.TARGET_SR, 2),
+                    "spoof_probability": spoof_prob,
+                }
+            )
 
         authenticity = round(max(0.0, min(1.0, 1.0 - spoof_prob)), 4)
         if spoof_prob >= self.spoof_threshold:
@@ -133,4 +161,5 @@ class HuggingFaceDeepfakeDetector:
             authenticity_score=authenticity,
             model_id=self._model_id,
             raw_scores=raw_scores,
+            timeline=timeline,
         )

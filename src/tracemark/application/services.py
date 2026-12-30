@@ -296,6 +296,7 @@ class TraceMarkService:
             authenticity_score=res.authenticity_score,
             model_id=res.model_id,
             raw_scores=res.raw_scores,
+            timeline=res.timeline,
         )
 
     def _optional_deepfake(self, audio_bytes: bytes) -> DeepfakeAssessment | None:

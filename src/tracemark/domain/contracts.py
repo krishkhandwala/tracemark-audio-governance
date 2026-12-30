@@ -104,6 +104,7 @@ class DeepfakeAssessment(BaseModel):
     authenticity_score: float = Field(..., ge=0.0, le=1.0)
     model_id: str
     raw_scores: dict[str, float] = Field(default_factory=dict)
+    timeline: list[dict[str, float]] = Field(default_factory=list)
 
 
 class VerificationResult(BaseModel):

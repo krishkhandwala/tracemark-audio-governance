@@ -86,6 +86,7 @@ class DeepfakeResult:
     authenticity_score: float
     model_id: str
     raw_scores: dict[str, float] = field(default_factory=dict)
+    timeline: list[dict[str, float]] = field(default_factory=list)
 
 
 class DeepfakeDetector(Protocol):
