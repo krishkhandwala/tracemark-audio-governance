@@ -13,3 +13,5 @@ checkpoints/
 *.json
 !configs/*.json
 third_party/
+frontend/node_modules/
+frontend/dist/
