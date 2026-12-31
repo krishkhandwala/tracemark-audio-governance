@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: tracemark-voice-ai-platform
+    runtime: docker
+    plan: starter
+    healthCheckPath: /v1/health
+    envVars:
+      - key: TRACEMARK_ENVIRONMENT
+        value: production
+      - key: TRACEMARK_WATERMARK_ENGINE
+        value: dsp
+      - key: TRACEMARK_DEEPFAKE_DETECTOR
+        value: hf
+      - key: TRACEMARK_DEEPFAKE_MODEL_ID
+        value: MelodyMachine/Deepfake-audio-detection-V2
+      - key: TRACEMARK_VOICEPRINT_ENGINE
+        value: dsp
