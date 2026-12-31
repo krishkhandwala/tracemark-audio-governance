@@ -275,8 +275,20 @@ async def call_analytics(
     audio: UploadFile = File(...),
 ):
     content = await audio.read(request.app.state.settings.max_upload_bytes + 1)
+    effective_transcript = transcript
+    auto_transcribed = False
+    transcriber = getattr(request.app.state, "transcriber", None)
+    if not effective_transcript and transcriber and transcriber.is_ready:
+        try:
+            effective_transcript = transcriber.transcribe(content)
+            auto_transcribed = True
+        except Exception:
+            effective_transcript = None
     try:
-        return analyze_call_dynamics(content, transcript=transcript)
+        res = analyze_call_dynamics(content, transcript=effective_transcript)
+        res["transcript"] = effective_transcript
+        res["auto_transcribed"] = auto_transcribed
+        return res
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Call analytics failed: {exc}") from exc
 

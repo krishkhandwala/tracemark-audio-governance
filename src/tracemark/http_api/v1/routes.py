@@ -404,56 +404,29 @@ async def playground_attack(
 
 @router.post("/api-keys", status_code=201)
 def create_api_key(request: Request, name: str = "Production Key", plan: str = "growth"):
-    """Issue a scoped customer API key (tm_live_...) for SaaS onboarding."""
-    import secrets
-    from datetime import datetime, timezone
-
-    key_id = f"ak_{uuid.uuid4().hex[:10]}"
-    secret_token = f"tm_live_{secrets.token_urlsafe(24)}"
-    record = {
-        "key_id": key_id,
-        "name": name,
-        "plan": plan,
-        "prefix": secret_token[:14] + "...",
-        "token": secret_token,
-        "status": "active",
-        "requests_count": 0,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    keys: dict = getattr(request.app.state, "customer_api_keys", None)
-    if keys is None:
-        keys = {}
-        request.app.state.customer_api_keys = keys
-    keys[key_id] = record
-    return record
+    """Issue a persisted SQLite customer API key (tm_live_...) for SaaS onboarding."""
+    return request.app.state.api_key_store.create_key(name=name, plan=plan)
 
 
 @router.get("/api-keys")
 def list_api_keys(request: Request):
-    keys: dict = getattr(request.app.state, "customer_api_keys", {})
-    # Never re-expose full secret token on list; show prefix only
-    return [
-        {k: v for k, v in rec.items() if k != "token"}
-        for rec in keys.values()
-    ]
+    return request.app.state.api_key_store.list_keys()
 
 
 @router.delete("/api-keys/{key_id}")
 def revoke_api_key(request: Request, key_id: str):
-    keys: dict = getattr(request.app.state, "customer_api_keys", {})
-    if key_id not in keys:
+    if not request.app.state.api_key_store.revoke_key(key_id):
         raise HTTPException(status_code=404, detail="API key not found")
-    keys[key_id]["status"] = "revoked"
     return {"revoked": True, "key_id": key_id}
 
 
 @router.get("/usage")
 def get_usage_analytics(request: Request):
-    """Live SaaS usage metering & platform telemetry."""
+    """Live SaaS usage metering & platform telemetry (SQLite-persisted)."""
     stats = _service(request).get_stats()
-    keys: dict = getattr(request.app.state, "customer_api_keys", {})
-    active_keys = [k for k in keys.values() if k.get("status") == "active"]
-    total_key_requests = sum(int(k.get("requests_count", 0)) for k in keys.values())
+    keys = request.app.state.api_key_store.list_keys()
+    active_keys = [k for k in keys if k.get("status") == "active"]
+    total_key_requests = sum(int(k.get("requests_count", 0)) for k in keys)
     df_det = getattr(request.app.state, "deepfake_detector", None)
     return {
         "stats": stats,

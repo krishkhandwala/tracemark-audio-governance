@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     watermark_engine: str = "unconfigured"  # "unconfigured" | "dsp" | "audioseal" | "pytorch"
     deepfake_detector: str = "unconfigured"  # "unconfigured" | "hf"
     deepfake_model_id: str = "MelodyMachine/Deepfake-audio-detection-V2"
+    voiceprint_engine: str = "dsp"  # "dsp" | "ecapa"
+    whisper_model: str | None = None  # e.g. "openai/whisper-tiny.en" to enable auto-STT
     storage_root: str = "./data/objects"
     database_path: str = "./data/tracemark.db"
     database_url: str | None = None  # Optional Postgres DSN (uses PostgresProvenanceRepository)

@@ -12,7 +12,8 @@ from tracemark.application.ports import DeepfakeDetector, WatermarkEngine
 from tracemark.application.services import TraceMarkService
 from tracemark.core.config import Settings, get_settings
 from tracemark.ecosystem.incidents import IncidentRepository
-from tracemark.ecosystem.voiceprint import VoiceprintRegistry
+from tracemark.ecosystem.stores import SQLiteApiKeyStore, SQLiteVoiceprintRegistry
+from tracemark.ecosystem.stt import UnconfiguredTranscriber, WhisperTranscriber
 from tracemark.http_api.v1.ecosystem_routes import router as ecosystem_router
 from tracemark.http_api.v1.routes import router as v1_router
 from tracemark.infrastructure.ml.deepfake_detector import UnconfiguredDeepfakeDetector
@@ -87,8 +88,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.model_configured = engine.is_ready
     app.state.service = service
     app.state.jobs = {}
-    app.state.voiceprints = VoiceprintRegistry()
+    app.state.api_key_store = SQLiteApiKeyStore(cfg.database_path)
+    app.state.voiceprints = SQLiteVoiceprintRegistry(
+        cfg.database_path,
+        use_ecapa=(cfg.voiceprint_engine or "").lower() == "ecapa",
+    )
     app.state.incidents = IncidentRepository(cfg.database_path)
+    app.state.transcriber = (
+        WhisperTranscriber(cfg.whisper_model) if cfg.whisper_model else UnconfiguredTranscriber()
+    )
     rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
     @app.middleware("http")
@@ -113,18 +121,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def bearer_auth_middleware(request: Request, call_next):
         expected = cfg.api_key
         path = request.url.path
-        customer_keys: dict = getattr(app.state, "customer_api_keys", {})
         auth = request.headers.get("authorization", "")
         token = auth[7:] if auth.lower().startswith("bearer ") else ""
 
-        # Track usage if a minted customer API key is supplied
-        matched_customer_key = None
-        if token:
-            for rec in customer_keys.values():
-                if rec.get("status") == "active" and hmac.compare_digest(token, rec.get("token", "")):
-                    matched_customer_key = rec
-                    rec["requests_count"] = rec.get("requests_count", 0) + 1
-                    break
+        # Authenticate & meter persisted SQLite customer API keys
+        matched_customer_key = app.state.api_key_store.authenticate_and_meter(token) if token else None
 
         if expected and path.startswith(cfg.api_v1_prefix) and path not in {
             f"{cfg.api_v1_prefix}/health",
