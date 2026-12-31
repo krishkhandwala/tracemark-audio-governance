@@ -11,6 +11,8 @@ import soundfile as sf
 from scipy.signal import resample_poly
 
 
+from tracemark.ecosystem.audio_io import decode_audio_bytes
+
 TARGET_SR = 16_000
 
 
@@ -45,13 +47,7 @@ class ForensicsReport:
 
 
 def load_mono_float(audio_bytes: bytes, target_sr: int | None = None) -> tuple[np.ndarray, int]:
-    data, sr = sf.read(io.BytesIO(audio_bytes), dtype="float32", always_2d=True)
-    mono = data.mean(axis=1)
-    if target_sr and sr != target_sr:
-        g = gcd(sr, target_sr)
-        mono = resample_poly(mono, target_sr // g, sr // g).astype(np.float32)
-        sr = target_sr
-    return mono, sr
+    return decode_audio_bytes(audio_bytes, target_sr=target_sr)
 
 
 def analyze_audio_forensics(audio_bytes: bytes) -> ForensicsReport:
